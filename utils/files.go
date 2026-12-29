@@ -180,8 +180,13 @@ func DownloadFile(ctx context.Context, url string, proxyUrl string) (string, err
 			if err != nil {
 				return err
 			}
-			if resp != nil && (resp.StatusCode < 200 || resp.StatusCode >= 300) {
-				return fmt.Errorf("server error: %d", resp.StatusCode)
+			if resp != nil {
+				if resp.StatusCode >= 500 {
+					return fmt.Errorf("server error: %d", resp.StatusCode)
+				}
+				if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+					return fmt.Errorf("client error: %d", resp.StatusCode)
+				}
 			}
 			return nil
 		}
@@ -194,8 +199,13 @@ func DownloadFile(ctx context.Context, url string, proxyUrl string) (string, err
 		if err != nil {
 			return err
 		}
-		if resp != nil && (resp.StatusCode < 200 || resp.StatusCode >= 300) {
-			return fmt.Errorf("server error: %d", resp.StatusCode)
+		if resp != nil {
+			if resp.StatusCode >= 500 {
+				return fmt.Errorf("server error: %d", resp.StatusCode)
+			}
+			if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+				return fmt.Errorf("client error: %d", resp.StatusCode)
+			}
 		}
 
 		const maxExpectedSizeBytes = 1024 * 1024 * 1024 // 1 GiB

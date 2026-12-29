@@ -1,5 +1,6 @@
 # frp-panel CNB 发布流水线（musicclub1563/frp-panel）
-# 推 v* tag 时：创建/更新 tag Release 和 latest Release -> 构建全平台二进制 -> 上传到两个 Release。
+# 推 v* tag 时：创建 tag Release -> 构建全平台二进制 -> 上传到 tag Release
+# -> 通过 OpenAPI 重建 latest Release（tag_push 下 git:release 无法指定其他 tag）-> 上传到 latest Release。
 # 下载地址：
 #   https://cnb.cool/musicclub1563/frp-panel/-/releases/download/<版本>/frp-panel-linux-<arch>
 #   https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-<arch>
@@ -12,14 +13,6 @@
             title: $CNB_BRANCH
             description: frp-panel $CNB_BRANCH
             latest: true
-        # git:release 默认会删除同名旧 Release 后重建，latest 每次发版自动维护，不依赖手动预建。
-        - name: create latest release
-          type: git:release
-          options:
-            tag: latest
-            title: latest
-            description: Latest frp-panel build
-            latest: false
         - name: build
           image: node:24
           script: |
@@ -38,6 +31,62 @@
           settings:
             attachments:
               - "./dist/*"
+        - name: ensure latest release
+          image: node:24
+          script: |
+            set -e
+            node - <<'NODE'
+            const endpoint = (process.env.CNB_API_ENDPOINT || "https://api.cnb.cool").replace(/\/$/, "");
+            const repo = process.env.CNB_REPO_SLUG || "musicclub1563/frp-panel";
+            const token = process.env.CNB_TOKEN;
+            const target = process.env.CNB_COMMIT || process.env.CNB_BRANCH;
+            if (!token) throw new Error("CNB_TOKEN is not available");
+            if (!target) throw new Error("CNB_COMMIT is not available");
+            const api = `${endpoint}/${repo}/-/releases`;
+            const tagApi = `${endpoint}/${repo}/-/git/tags`;
+            const headers = {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.cnb.api+json",
+              "Content-Type": "application/json",
+            };
+            (async () => {
+              const current = await fetch(`${api}/tags/latest`, { headers });
+              if (current.ok) {
+                const release = await current.json();
+                const deleted = await fetch(`${api}/${release.id}`, { method: "DELETE", headers });
+                if (!deleted.ok && deleted.status !== 404) {
+                  throw new Error(`delete latest release failed: ${deleted.status} ${await deleted.text()}`);
+                }
+              } else if (current.status !== 404) {
+                throw new Error(`get latest release failed: ${current.status} ${await current.text()}`);
+              }
+              const deletedTag = await fetch(`${tagApi}/latest`, { method: "DELETE", headers });
+              if (!deletedTag.ok && deletedTag.status !== 404) {
+                throw new Error(`delete latest tag failed: ${deletedTag.status} ${await deletedTag.text()}`);
+              }
+              const created = await fetch(api, {
+                method: "POST",
+                headers,
+                body: JSON.stringify({
+                  tag_name: "latest",
+                  target_commitish: target,
+                  name: "latest",
+                  body: "Latest frp-panel build",
+                  draft: false,
+                  prerelease: false,
+                  make_latest: "false",
+                }),
+              });
+              if (!created.ok) {
+                throw new Error(`create latest release failed: ${created.status} ${await created.text()}`);
+              }
+              const release = await created.json();
+              console.log(`latest release ready: ${release.id} (${release.tag_name})`);
+            })().catch((error) => {
+              console.error(error);
+              process.exit(1);
+            });
+            NODE
         - name: upload assets to latest release
           image: cnbcool/attachments:latest
           settings:
