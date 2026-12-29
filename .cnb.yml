@@ -21,8 +21,7 @@
           image: node:24
           script: |
             set -e
-            apt-get update -qq && apt-get install -y -qq golang-go protobuf-compiler >/dev/null || true
-            go version
+            curl -fsSL https://golang.google.cn/dl/go1.27.0.linux-amd64.tar.gz -o /tmp/go.tgz && tar -C /usr/local -xzf /tmp/go.tgz && export PATH=/usr/local/go/bin:$PATH && go version
             corepack enable && corepack prepare pnpm@latest --activate
             export BUILD_VERSION=$CNB_BRANCH RELEASE_TAG=latest
             bash ./build.sh --platform linux --bintype full --arch amd64
