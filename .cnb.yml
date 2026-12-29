@@ -11,12 +11,7 @@
           options:
             title: $CNB_BRANCH
             description: frp-panel $CNB_BRANCH
-        - name: create latest release
-          type: git:release
-          options:
-            tag: latest
-            title: latest
-            description: frp-panel latest
+        # latest Release 已手动创建并长期保留，流水线只往里覆盖附件
         - name: build
           image: node:24
           script: |
