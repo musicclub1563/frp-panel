@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { RefreshCwIcon } from "lucide-react"
 import { PageActions } from "@/components/base/page-layout"
 import { ConfigurationLayout } from "@/components/base/configuration-layout"
 import { RequestError } from "@/components/base/request-error"
@@ -8,8 +9,13 @@ import { UnsavedChangesGuard } from "@/components/base/unsaved-changes-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { getRuntimeConfig, updateRuntimeConfig } from "@/lib/api/platform"
+import {
+  getRuntimeConfig,
+  updateRuntimeConfig,
+  upgradeMaster,
+} from "@/lib/api/platform"
 import { GeoIPDBStatus } from "@/lib/pb/api_runtime_config"
 import { platformOptions } from "@/lib/query/platform"
 
@@ -55,6 +61,9 @@ export function SystemSettings({ userId }: { userId: string }) {
         exact: true,
       })
     },
+  })
+  const masterUpgrade = useMutation({
+    mutationFn: upgradeMaster,
   })
   const disabled = !config.isSuccess || update.isPending
   function changeTag(tag: string) {
@@ -166,6 +175,37 @@ export function SystemSettings({ userId }: { userId: string }) {
                 ))}
               </div>
             </Field>
+          </ConfigurationLayout>
+          <ConfigurationLayout title={t("systemSettings.masterUpdate")}>
+            <FieldDescription className="text-ui">
+              {t("systemSettings.masterUpdateHint")}
+            </FieldDescription>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={masterUpgrade.isPending}
+                onClick={() => {
+                  masterUpgrade.reset()
+                  masterUpgrade.mutate()
+                }}
+              >
+                {masterUpgrade.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <RefreshCwIcon data-icon="inline-start" />
+                )}
+                {t("systemSettings.updateMaster")}
+              </Button>
+              {masterUpgrade.isSuccess && (
+                <p role="status" className="text-ui color-muted">
+                  {t("systemSettings.masterUpdateAccepted")}
+                </p>
+              )}
+            </div>
+            {masterUpgrade.isError && (
+              <RequestError error={masterUpgrade.error} />
+            )}
           </ConfigurationLayout>
           <ConfigurationLayout title={t("systemSettings.geoipDBURL")}>
             <Field>

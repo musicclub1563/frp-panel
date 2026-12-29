@@ -7,6 +7,7 @@ import {
   RuntimeConfigResponse,
   UpdateRuntimeConfigRequest,
 } from "../pb/api_runtime_config"
+import { CommonRequest, CommonResponse } from "../pb/common"
 import type { OverviewRange } from "../platform-overview"
 import { request } from "./request"
 import type { RequestOptions } from "./request"
@@ -46,6 +47,17 @@ export function updateRuntimeConfig(config: UpdateRuntimeConfigRequest) {
     UpdateRuntimeConfigRequest,
     RuntimeConfigResponse,
     config
+  )
+}
+
+// upgradeMaster 请求 Master 在后台更新到最新版本并重启。
+export function upgradeMaster() {
+  return request(
+    "/api/v2/platform/master/upgrade",
+    "POST",
+    CommonRequest,
+    CommonResponse,
+    CommonRequest.create({})
   )
 }
 
