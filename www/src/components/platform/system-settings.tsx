@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  checkMasterUpdate,
   getRuntimeConfig,
   updateRuntimeConfig,
   upgradeMaster,
@@ -64,6 +65,12 @@ export function SystemSettings({ userId }: { userId: string }) {
   })
   const masterUpgrade = useMutation({
     mutationFn: upgradeMaster,
+  })
+  const masterUpdateCheck = useQuery({
+    queryKey: ["platform", "master-update-check"],
+    queryFn: ({ signal }) => checkMasterUpdate({ signal }),
+    enabled: config.isSuccess,
+    staleTime: 60_000,
   })
   const disabled = !config.isSuccess || update.isPending
   function changeTag(tag: string) {
@@ -180,23 +187,65 @@ export function SystemSettings({ userId }: { userId: string }) {
             <FieldDescription className="text-ui">
               {t("systemSettings.masterUpdateHint")}
             </FieldDescription>
+            {masterUpdateCheck.isError ? (
+              <RequestError
+                error={masterUpdateCheck.error}
+                onRetry={() => void masterUpdateCheck.refetch()}
+              />
+            ) : masterUpdateCheck.isSuccess ? (
+              <p
+                role="status"
+                className={
+                  masterUpdateCheck.data.hasUpdate
+                    ? "text-ui color-warning"
+                    : "text-ui color-success"
+                }
+              >
+                {masterUpdateCheck.data.hasUpdate
+                  ? t("systemSettings.masterUpdateAvailable", {
+                      version: masterUpdateCheck.data.latestVersion,
+                      current: masterUpdateCheck.data.currentVersion,
+                    })
+                  : t("systemSettings.masterUpToDate", {
+                      version: masterUpdateCheck.data.currentVersion,
+                    })}
+              </p>
+            ) : (
+              <p role="status" className="text-ui color-muted">
+                {t("systemSettings.masterChecking")}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="button"
                 variant="outline"
-                disabled={masterUpgrade.isPending}
-                onClick={() => {
-                  masterUpgrade.reset()
-                  masterUpgrade.mutate()
-                }}
+                disabled={masterUpdateCheck.isFetching}
+                onClick={() => void masterUpdateCheck.refetch()}
               >
-                {masterUpgrade.isPending ? (
+                {masterUpdateCheck.isFetching ? (
                   <Spinner data-icon="inline-start" />
                 ) : (
                   <RefreshCwIcon data-icon="inline-start" />
                 )}
-                {t("systemSettings.updateMaster")}
+                {t("systemSettings.masterCheckUpdate")}
               </Button>
+              {masterUpdateCheck.data?.hasUpdate && (
+                <Button
+                  type="button"
+                  disabled={masterUpgrade.isPending}
+                  onClick={() => {
+                    masterUpgrade.reset()
+                    masterUpgrade.mutate()
+                  }}
+                >
+                  {masterUpgrade.isPending ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <RefreshCwIcon data-icon="inline-start" />
+                  )}
+                  {t("systemSettings.updateMaster")}
+                </Button>
+              )}
               {masterUpgrade.isSuccess && (
                 <p role="status" className="text-ui color-muted">
                   {t("systemSettings.masterUpdateAccepted")}

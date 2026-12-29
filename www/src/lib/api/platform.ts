@@ -50,6 +50,34 @@ export function updateRuntimeConfig(config: UpdateRuntimeConfigRequest) {
   )
 }
 
+export type MasterUpdateInfo = {
+  currentVersion: string
+  latestVersion: string
+  hasUpdate: boolean
+  source: string
+  releaseUrl?: string
+  publishedAt?: string
+}
+
+// checkMasterUpdate 查询 Master 是否有可用更新。
+export async function checkMasterUpdate(
+  options?: RequestOptions
+): Promise<MasterUpdateInfo> {
+  const response = await request(
+    "/api/v2/platform/master/upgrade-check",
+    "GET",
+    undefined,
+    CommonResponse,
+    undefined,
+    options
+  )
+  try {
+    return JSON.parse(response.data || "{}") as MasterUpdateInfo
+  } catch {
+    throw Error("invalid master update check response")
+  }
+}
+
 // upgradeMaster 请求 Master 在后台更新到最新版本并重启。
 export function upgradeMaster() {
   return request(
