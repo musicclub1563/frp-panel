@@ -26,12 +26,12 @@ import {
 import type { AgentDeploySettings } from "./agent-deploy"
 
 test("release downloads follow platform defaults until the user chooses a tag", () => {
-  assert.equal(resolveAgentReleaseTag(undefined), "alpha")
+  assert.equal(resolveAgentReleaseTag(undefined), "latest")
   assert.equal(resolveAgentReleaseTag("v0.2.0"), "v0.2.0")
   assert.equal(resolveAgentReleaseTag("v0.2.0", "latest"), "latest")
   assert.equal(resolveAgentReleaseTag("v0.3.0", "v0.2.0"), "v0.2.0")
   assert.equal(resolveAgentReleaseTag("v0.3.0", ""), "v0.3.0")
-  assert.match(agentReleaseURL("linux", "amd64"), /\/download\/alpha\//)
+  assert.match(agentReleaseURL("linux", "amd64"), /\/latest\/download\//)
 })
 
 const settings: AgentDeploySettings = {
@@ -594,11 +594,11 @@ test("Windows service install stops old process and stages the executable", () =
 test("release downloads and environment export use current Agent identity", () => {
   assert.equal(
     agentReleaseURL("windows", "arm64", "v2.0.0"),
-    "https://github.com/VaalaCat/frp-panel/releases/download/v2.0.0/frp-panel-windows-arm64.exe"
+    "https://github.com/musicclub1563/frp-panel/releases/download/v2.0.0/frp-panel-windows-arm64.exe"
   )
   assert.equal(
     agentReleaseURL("linux", "amd64", "latest", "https://mirror.example.com/"),
-    "https://mirror.example.com/https://github.com/VaalaCat/frp-panel/releases/latest/download/frp-panel-linux-amd64"
+    "https://mirror.example.com/https://github.com/musicclub1563/frp-panel/releases/latest/download/frp-panel-linux-amd64"
   )
   const env = buildAgentEnvFile({
     agentId: "node-a",

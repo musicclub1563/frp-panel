@@ -66,17 +66,34 @@ func StartWithResult(ctx context.Context, opt Options) (StartResult, error) {
 		return StartResult{}, fmt.Errorf("ensure target directory failed: %w", err)
 	}
 
-	downloadURL, err := buildDownloadURL(opt)
+	downloadURLs, err := buildDownloadURLs(opt)
 	if err != nil {
 		return StartResult{}, err
 	}
 
 	logger.Logger(ctx).Infof("upgrade: executable=%s, target=%s, restart_service=%v, service_name=%s",
 		realExe, opt.TargetPath, opt.RestartService, strings.TrimSpace(opt.ServiceName))
-	logger.Logger(ctx).Infof("upgrade: downloading version [%s], url: %s", opt.Version, downloadURL)
-	tmpPath, err := utils.DownloadFile(ctx, downloadURL, strings.TrimSpace(opt.HTTPProxy))
-	if err != nil {
-		return StartResult{}, fmt.Errorf("download failed: %w", err)
+	// 依次尝试下载源：GitHub 太慢（90 秒未下完）自动切 CNB 兜底。
+	var tmpPath string
+	var downloadErr error
+	for i, downloadURL := range downloadURLs {
+		logger.Logger(ctx).Infof("upgrade: downloading version [%s], url: %s", opt.Version, downloadURL)
+		attemptCtx := ctx
+		var cancel context.CancelFunc
+		if i < len(downloadURLs)-1 {
+			attemptCtx, cancel = context.WithTimeout(ctx, 90*time.Second)
+		}
+		tmpPath, downloadErr = utils.DownloadFile(attemptCtx, downloadURL, strings.TrimSpace(opt.HTTPProxy))
+		if cancel != nil {
+			cancel()
+		}
+		if downloadErr == nil {
+			break
+		}
+		logger.Logger(ctx).Warnf("upgrade: download from %s failed/slow: %v, trying next source", downloadURL, downloadErr)
+	}
+	if downloadErr != nil {
+		return StartResult{}, fmt.Errorf("download failed: %w", downloadErr)
 	}
 
 	// stage 到目标目录附近，避免跨文件系统 rename 问题

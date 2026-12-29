@@ -16,22 +16,32 @@ type AgentInstallInput = {
 }
 
 export function resolveAgentReleaseTag(platformTag?: string, draft?: string) {
-  return draft?.trim() || platformTag || "alpha"
+  return draft?.trim() || platformTag || "latest"
 }
 
 export function agentReleaseURL(
   system: AgentDeploySettings["system"],
   architecture: AgentDeploySettings["architecture"],
-  version = "alpha",
+  version = "latest",
   githubProxy = ""
 ) {
-  version = version.trim() || "alpha"
+  version = version.trim() || "latest"
   const release =
     version === "latest"
       ? "latest/download"
       : `download/${encodeURIComponent(version)}`
-  const url = `https://github.com/VaalaCat/frp-panel/releases/${release}/frp-panel-${system}-${architecture}${system === "windows" ? ".exe" : ""}`
+  const url = `https://github.com/musicclub1563/frp-panel/releases/${release}/frp-panel-${system}-${architecture}${system === "windows" ? ".exe" : ""}`
   return githubProxy ? githubProxy.replace(/\/?$/, "/") + url : url
+}
+
+// 从 GitHub Release 地址推导 CNB 兜底地址（GitHub 下载太慢时自动切换）。
+export function agentCNBFallbackURL(binaryUrl: string) {
+  const match = binaryUrl.match(
+    /github\.com\/musicclub1563\/frp-panel\/releases\/(?:latest\/download|download\/([^/]+))\/([^/?#]+)/
+  )
+  if (!match) return ""
+  const version = match[1] || "latest"
+  return `https://cnb.cool/musicclub1563/frp-panel/-/releases/download/${version}/${match[2]}`
 }
 
 export function buildAgentEnvFile({
@@ -89,7 +99,7 @@ export function buildAgentInstallCommand(
         "icacls $frppInstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null",
         "if ($LASTEXITCODE -ne 0) { throw 'Cannot protect Agent installation' }",
         "$frppBinary = Join-Path $frppInstallDir 'frp-panel.exe'",
-        `Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile "$frppBinary.new" -ErrorAction Stop`,
+        `try { Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile "$frppBinary.new" -TimeoutSec 90 -ErrorAction Stop } catch { Invoke-WebRequest -Uri ${quote(agentCNBFallbackURL(settings.binaryUrl) || settings.binaryUrl)} -OutFile "$frppBinary.new" -ErrorAction Stop }`,
         "if (Test-Path $frppBinary) { try { & $frppBinary stop agent } catch {} }",
         'Move-Item -LiteralPath "$frppBinary.new" -Destination $frppBinary -Force -ErrorAction Stop',
         `& $frppBinary install ${args}`,
@@ -102,7 +112,9 @@ export function buildAgentInstallCommand(
     // 2. Unix 安装到固定路径，凭据由 CLI 写入服务配置。
     return [
       "sudo mkdir -p /usr/local/bin",
-      `sudo curl -fSL ${quote(settings.binaryUrl)} -o /usr/local/bin/frp-panel.new`,
+      agentCNBFallbackURL(settings.binaryUrl)
+        ? `sudo sh -c 'curl -fSL --speed-limit 102400 --speed-time 15 ${quote(settings.binaryUrl)} -o /usr/local/bin/frp-panel.new || curl -fSL ${quote(agentCNBFallbackURL(settings.binaryUrl))} -o /usr/local/bin/frp-panel.new'`
+        : `sudo curl -fSL ${quote(settings.binaryUrl)} -o /usr/local/bin/frp-panel.new`,
       "sudo chmod 755 /usr/local/bin/frp-panel.new",
       "sudo mv -f /usr/local/bin/frp-panel.new /usr/local/bin/frp-panel",
       `sudo /usr/local/bin/frp-panel install ${args}`,
