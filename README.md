@@ -58,7 +58,7 @@ You can also pin a version tag by replacing `latest` with a tag such as `v1.0.4`
 
 ### Build from Source
 
-Requires Go 1.27+, Node 24, and pnpm 11:
+Requires Go 1.27.5+, Node 24, and pnpm 11:
 
 ```bash
 # Build the frontend and all platform binaries into dist/

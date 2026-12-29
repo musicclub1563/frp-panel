@@ -52,7 +52,9 @@ func LoadClientConfigNormal(content []byte, strict bool) (*v1.ClientConfig, erro
 		return nil, err
 	}
 	cliCfg = &allCfg.ClientCommonConfig
-	cliCfg.Complete()
+	if err := cliCfg.Complete(); err != nil {
+		return nil, err
+	}
 	allCfg.ClientCommonConfig = *cliCfg
 	return &allCfg, nil
 }
@@ -92,13 +94,15 @@ func LoadClientConfig(content []byte, strict bool) (
 		})
 	}
 
-	cliCfg.Complete()
+	if err := cliCfg.Complete(); err != nil {
+		return nil, nil, nil, err
+	}
 
 	for _, c := range proxyCfgs {
-		c.Complete(cliCfg.User)
+		c.Complete()
 	}
 	for _, c := range visitorCfgs {
-		c.Complete(cliCfg)
+		c.Complete()
 	}
 	return cliCfg, proxyCfgs, visitorCfgs, nil
 }
@@ -129,10 +133,7 @@ func CloneClientConfig(commonCfg *v1.ClientCommonConfig, proxies []v1.ProxyConfi
 		return nil, nil, nil, err
 	}
 	var copied v1.ClientConfig
-	// 强类型解码会读取 FRP 全局解析选项，与 LoadConfigure 共用锁。
-	v1.DisallowUnknownFieldsMu.Lock()
 	err = json.Unmarshal(raw, &copied)
-	v1.DisallowUnknownFieldsMu.Unlock()
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -151,10 +152,7 @@ func CloneServerConfig(cfg *v1.ServerConfig) (*v1.ServerConfig, error) {
 		return nil, err
 	}
 	copied := &v1.ServerConfig{}
-	// 强类型解码会读取 FRP 全局解析选项，与 LoadConfigure 共用锁。
-	v1.DisallowUnknownFieldsMu.Lock()
 	err = json.Unmarshal(raw, copied)
-	v1.DisallowUnknownFieldsMu.Unlock()
 	if err != nil {
 		return nil, err
 	}

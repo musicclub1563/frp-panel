@@ -57,7 +57,7 @@ func TestPrepareFRPClientTargetUsesAgentEnvironment(t *testing.T) {
 	config, err := PrepareFRPClientTarget(target)
 	require.NoError(t, err)
 	require.Len(t, config.Proxies, 1)
-	require.Equal(t, "owner.web", config.Proxies[0].GetBaseConfig().Name)
+	require.Equal(t, "web", config.Proxies[0].GetBaseConfig().Name)
 	require.Equal(t, "127.0.0.7", config.Proxies[0].GetBaseConfig().LocalIP)
 	require.Equal(t, 8080, config.Proxies[0].GetBaseConfig().LocalPort)
 	require.Equal(t, original, raw)

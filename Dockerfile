@@ -1,9 +1,9 @@
-FROM alpine
+FROM alpine:3
 
 ARG ARCH
 
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apk/repositories && \
-	apk update --no-cache && apk --no-cache add curl bash sqlite
+	apk update --no-cache && apk upgrade --no-cache && apk --no-cache add curl bash sqlite
 
 ENV TZ=Asia/Shanghai
 

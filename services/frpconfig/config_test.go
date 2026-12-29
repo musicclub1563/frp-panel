@@ -30,7 +30,7 @@ func TestServerRawWarningsAndBlocking(t *testing.T) {
 		{"toml", "bindPort = 70000\nfutureOption = true\n", true, true},
 		{"yaml", "bindPort: 70000\nfutureOption: true\n", true, true},
 		{"template", `bindPort = {{ .Envs.PORT }}`, false, true},
-		{"token file on node", `{"bindPort":7000,"auth":{"tokenSource":{"type":"file","file":{"path":"/node-only-token"}}}}`, false, true},
+		{"token file on node", `{"bindPort":7000,"auth":{"tokenSource":{"type":"file","file":{"path":"/node-only-token"}}}}`, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := []byte(tc.raw)

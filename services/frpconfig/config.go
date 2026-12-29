@@ -14,6 +14,7 @@ import (
 	frpnative "github.com/fatedier/frp/pkg/config"
 	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/fatedier/frp/pkg/config/v1/validation"
+	"github.com/fatedier/frp/pkg/policy/security"
 	"github.com/samber/lo"
 	"gorm.io/datatypes"
 )
@@ -246,12 +247,12 @@ func ValidateClient(config ClientConfig) ValidationResult {
 			return result
 		}
 		for _, proxy := range proxies {
-			proxy.Complete(common.User)
+			proxy.Complete()
 		}
 		for _, visitor := range visitors {
-			visitor.Complete(common)
+			visitor.Complete()
 		}
-		warning, err := validation.ValidateAllClientConfig(common, proxies, visitors)
+		warning, err := validation.ValidateAllClientConfig(common, proxies, visitors, security.NewUnsafeFeatures(nil))
 		result.Warnings = errorStrings(warning)
 		result.Errors = errorStrings(err)
 		result.Valid = err == nil
@@ -274,7 +275,7 @@ func ValidateServer(config v1.ServerConfig) ValidationResult {
 	if err := copied.Complete(); err != nil {
 		return invalidResult(err)
 	}
-	warning, err := validation.ValidateServerConfig(copied)
+	warning, err := validation.NewConfigValidator(security.NewUnsafeFeatures(nil)).ValidateServerConfig(copied)
 	return ValidationResult{
 		Valid:           err == nil,
 		AgentCompatible: err == nil,

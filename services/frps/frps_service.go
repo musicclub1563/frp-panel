@@ -13,6 +13,7 @@ import (
 	"github.com/VaalaCat/frp-panel/utils/logger"
 	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/fatedier/frp/pkg/config/v1/validation"
+	"github.com/fatedier/frp/pkg/policy/security"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -64,7 +65,12 @@ func ValidateFRPServerConfig(svrCfg *v1.ServerConfig) error {
 	if svrCfg == nil {
 		return fmt.Errorf("frp server config is required")
 	}
-	warning, err := validation.ValidateServerConfig(svrCfg)
+	if svrCfg.Auth.Method == v1.AuthMethodToken && svrCfg.Auth.TokenSource != nil {
+		if _, err := svrCfg.Auth.TokenSource.Resolve(context.Background()); err != nil {
+			return fmt.Errorf("failed to resolve auth.tokenSource: %w", err)
+		}
+	}
+	warning, err := validation.NewConfigValidator(security.NewUnsafeFeatures(nil)).ValidateServerConfig(svrCfg)
 	if warning != nil {
 		logger.Logger(context.Background()).WithError(warning).Warn("validate server config warning")
 	}

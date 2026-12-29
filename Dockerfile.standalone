@@ -8,10 +8,10 @@ COPY www/index.html www/components.json www/vite.config.ts www/tsconfig*.json ./
 RUN pnpm build
 
 # Stage 2: Building binary
-FROM golang:1.27-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 WORKDIR /app
 # RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apk/repositories
-RUN apk update --no-cache && apk add --no-cache tzdata git bash
+RUN apk update --no-cache && apk upgrade --no-cache && apk add --no-cache tzdata git bash
 COPY go.mod go.sum ./
 # RUN CGO_ENABLED=0 GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct go mod download
 RUN CGO_ENABLED=0 go mod download
@@ -20,10 +20,10 @@ COPY --from=frontend /app/www/out ./www/out
 RUN rm -rf /app/dist/frp* && ./build.sh --skip-frontend --current 
 
 # Stage 3: Build image
-FROM alpine:latest
+FROM alpine:3
 WORKDIR /app
 # RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apk/repositories
-RUN apk update --no-cache && apk add --no-cache tzdata git && mkdir -p /data
+RUN apk update --no-cache && apk upgrade --no-cache && apk add --no-cache tzdata git && mkdir -p /data
 COPY --from=builder /app/frp-panel .
 
 # web port

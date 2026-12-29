@@ -58,7 +58,7 @@ chmod +x frp-panel
 
 ### 从源码构建
 
-需要 Go 1.27+、Node 24 和 pnpm 11：
+需要 Go 1.27.5+、Node 24 和 pnpm 11：
 
 ```bash
 # 构建前端和全平台二进制到 dist/
