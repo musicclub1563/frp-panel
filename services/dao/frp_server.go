@@ -32,6 +32,28 @@ type frpServerMutationImpl struct{ *mutationImpl }
 func newFRPServerQuery(base *queryImpl) FRPServerQuery          { return &frpServerQueryImpl{base} }
 func newFRPServerMutation(base *mutationImpl) FRPServerMutation { return &frpServerMutationImpl{base} }
 
+// frpServerOwnerScope limits gateway write queries to the owner, except
+// admins who may update/delete any gateway in their tenant.
+func frpServerOwnerScope(db *gorm.DB, user models.UserInfo) *gorm.DB {
+	return ownerScope(db, user)
+}
+
+// ownerScope limits queries to the owner, except admins who see all
+// resources in their tenant.
+func ownerScope(db *gorm.DB, user models.UserInfo) *gorm.DB {
+	if user != nil && user.IsAdmin() {
+		return db
+	}
+	return db.Where("owner_user_id = ?", user.GetUserID())
+}
+
+func ownerScopeCol(db *gorm.DB, user models.UserInfo, col string) *gorm.DB {
+	if user != nil && user.IsAdmin() {
+		return db
+	}
+	return db.Where(col+" = ?", user.GetUserID())
+}
+
 var ErrFRPServerVersionConflict error = &app.RespError{Code: pb.RespCode_RESP_CODE_CONFLICT, Message: "frp server version conflict"}
 var ErrFRPServerHasBindings error = &app.RespError{Code: pb.RespCode_RESP_CODE_HAS_DEPENDENTS, Message: "frp server still has client bindings"}
 
@@ -40,7 +62,7 @@ func (q *frpServerQueryImpl) GetFRPServer(user models.UserInfo, id string) (*mod
 		return nil, fmt.Errorf("invalid frp server query")
 	}
 	server := &models.FRPServer{}
-	if err := q.db().WithContext(requestDBContext(q.ctx)).Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), id).First(server).Error; err != nil {
+	if err := q.db().WithContext(requestDBContext(q.ctx)).Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), id).First(server).Error; err != nil { // shared gateway: read for all users {
 		return nil, err
 	}
 	return server, nil
@@ -61,7 +83,7 @@ func (q *frpServerQueryImpl) ListFRPServers(user models.UserInfo, page, size int
 	if size == 0 {
 		size = 20
 	}
-	db := q.db().WithContext(requestDBContext(q.ctx)).Model(&models.FRPServer{}).Where("tenant_id = ? AND owner_user_id = ?", user.GetTenantID(), user.GetUserID())
+	db := q.db().WithContext(requestDBContext(q.ctx)).Model(&models.FRPServer{}).Where("tenant_id = ?", user.GetTenantID()) // shared gateway: list for all users
 	if keyword != "" {
 		db = db.Where("name LIKE ? ESCAPE '!'", literalLikePattern(keyword))
 	}
@@ -134,12 +156,12 @@ func (m *frpServerMutationImpl) UpdateFRPServer(user models.UserInfo, expectedVe
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if server.AgentID != nil {
 			agent := &models.Agent{}
-			if err := tx.Where("tenant_id = ? AND owner_user_id = ? AND agent_id = ?", user.GetTenantID(), user.GetUserID(), *server.AgentID).First(agent).Error; err != nil {
+			if err := frpServerOwnerScope(tx.Where("tenant_id = ? AND agent_id = ?", user.GetTenantID(), *server.AgentID), user).First(agent).Error; err != nil {
 				return err
 			}
 		}
-		result := tx.Model(&models.FRPServer{}).
-			Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ? AND version = ?", user.GetTenantID(), user.GetUserID(), server.FRPServerID, expectedVersion).
+		result := frpServerOwnerScope(tx.Model(&models.FRPServer{}), user).
+			Where("tenant_id = ? AND frp_server_id = ? AND version = ?", user.GetTenantID(), server.FRPServerID, expectedVersion).
 			Updates(map[string]any{
 				"agent_id":     server.AgentID,
 				"name":         server.Name,
@@ -156,7 +178,7 @@ func (m *frpServerMutationImpl) UpdateFRPServer(user models.UserInfo, expectedVe
 		}
 		if result.RowsAffected == 0 {
 			var count int64
-			if err := tx.Model(&models.FRPServer{}).Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), server.FRPServerID).Count(&count).Error; err != nil {
+			if err := frpServerOwnerScope(tx.Model(&models.FRPServer{}), user).Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), server.FRPServerID).Count(&count).Error; err != nil {
 				return err
 			}
 			if count == 0 {
@@ -179,7 +201,7 @@ func (m *frpServerMutationImpl) DeleteFRPServer(user models.UserInfo, id string,
 	}
 	db := m.ctx.GetApp().GetDBManager().GetDefaultDB().WithContext(requestDBContext(m.ctx))
 	owned := &models.FRPServer{}
-	if err := db.Select("version").Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), id).First(owned).Error; err != nil {
+	if err := frpServerOwnerScope(db.Select("version"), user).Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), id).First(owned).Error; err != nil {
 		return err
 	}
 	if owned.Version != expectedVersion {
@@ -192,14 +214,14 @@ func (m *frpServerMutationImpl) DeleteFRPServer(user models.UserInfo, id string,
 	if bindings > 0 {
 		return ErrFRPServerHasBindings
 	}
-	result := db.Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ? AND version = ?", user.GetTenantID(), user.GetUserID(), id, expectedVersion).
+	result := frpServerOwnerScope(db, user).Where("tenant_id = ? AND frp_server_id = ? AND version = ?", user.GetTenantID(), id, expectedVersion).
 		Delete(&models.FRPServer{})
 	if result.Error != nil {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
 		var count int64
-		if err := db.Model(&models.FRPServer{}).Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), id).Count(&count).Error; err != nil {
+		if err := frpServerOwnerScope(db.Model(&models.FRPServer{}), user).Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), id).Count(&count).Error; err != nil {
 			return err
 		}
 		if count == 0 {

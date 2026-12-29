@@ -143,6 +143,8 @@ func ConfigureRouter(appInstance app.Application, router *gin.Engine) {
 
 	userRouter := v2.Group("/user")
 	{
+		userRouter.POST("/create", middleware.AuthAdmin, app.Wrapper(appInstance, auth.AdminCreateUserHandler))
+		userRouter.POST("/list", middleware.AuthAdmin, auth.AdminListUsersHandler(appInstance))
 		userRouter.POST("/get", app.Wrapper(appInstance, user.GetUserInfoHandler))
 		userRouter.POST("/update", app.Wrapper(appInstance, user.UpdateUserInfoHander))
 		userRouter.POST("/sign-token", app.Wrapper(appInstance, user.SignTokenHandler))

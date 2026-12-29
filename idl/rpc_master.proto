@@ -114,9 +114,17 @@ message FRPClientChanged {
 }
 
 // 仅向已鉴权且拥有该 Server 的 Agent 同步；空内容表示拒绝全部平台登录。
+// user/token_sha256 为旧版 Agent 兼容字段（网关属主）；users 为同租户全部用户，
+// 新版 Agent 按连接器创建者身份多用户认证，代理名前缀为创建者用户名。
+message FRPServerAuthUser {
+  string user = 1;
+  bytes token_sha256 = 2;
+}
+
 message FRPServerAuth {
   string user = 1;
   bytes token_sha256 = 2;
+  repeated FRPServerAuthUser users = 3;
 }
 
 message FRPServerVersion {

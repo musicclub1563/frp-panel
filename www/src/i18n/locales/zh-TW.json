@@ -123,7 +123,23 @@
     "account": "帳號",
     "appearance": "外觀",
     "connection": "連線偏好",
-    "system": "系統設定"
+    "system": "系統設定",
+    "users": "用戶管理"
+  },
+  "users": {
+    "title": "用戶管理",
+    "description": "公開註冊已關閉，新用戶只能由管理員在此建立。",
+    "role": "角色",
+    "admin": "管理員",
+    "normal": "一般用戶",
+    "status": "狀態",
+    "enabled": "啟用",
+    "disabled": "停用",
+    "createdAt": "建立時間",
+    "empty": "沒有用戶",
+    "create": "建立用戶",
+    "creating": "建立中…",
+    "created": "用戶已建立"
   },
   "apiTokens": {
     "title": "API 權杖",

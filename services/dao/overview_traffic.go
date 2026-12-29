@@ -32,8 +32,8 @@ func (q *frpTrafficQuery) GetOverviewTraffic(user models.UserInfo, startDay, end
 
 	// 2. 在日志库按进程去重，再合并同日同名同协议的流量。
 	db := q.ctx.GetApp().GetDBManager().GetLogDB().WithContext(requestDBContext(q.ctx))
-	processSamples := db.Model(&models.FRPTraffic{}).
-		Where("tenant_id = ? AND owner_user_id = ? AND day BETWEEN ? AND ?", user.GetTenantID(), user.GetUserID(), startDay, endDay).
+	processSamples := ownerScope(db.Model(&models.FRPTraffic{}), user).
+		Where("tenant_id = ? AND day BETWEEN ? AND ?", user.GetTenantID(), startDay, endDay).
 		Select("day, proxy_name, proxy_type, MAX(traffic_in) AS bytes_in, MAX(traffic_out) AS bytes_out").
 		Group("day, process_id, proxy_name, proxy_type")
 	rows, err := db.Table("(?) AS process_samples", processSamples).
@@ -120,9 +120,9 @@ func (q *frpTrafficQuery) linkOverviewTopServices(user models.UserInfo, services
 		ProxyType    string
 		CommonConfig datatypes.JSONType[v1.ClientCommonConfig]
 	}
-	if err := q.db().WithContext(requestDBContext(q.ctx)).Model(&models.FRPClientProxy{}).
+	if err := ownerScopeCol(q.db().WithContext(requestDBContext(q.ctx)).Model(&models.FRPClientProxy{}), user, "frp_clients.owner_user_id").
 		Joins("JOIN frp_clients ON frp_clients.frp_client_id = frp_client_proxies.frp_client_id AND frp_clients.tenant_id = frp_client_proxies.tenant_id").
-		Where("frp_clients.tenant_id = ? AND frp_clients.owner_user_id = ?", user.GetTenantID(), user.GetUserID()).
+		Where("frp_clients.tenant_id = ?", user.GetTenantID()).
 		Scopes(structuredFRPServices).Where("frp_client_proxies.name IN ?", names).
 		Select("frp_client_proxies.frp_client_proxy_id AS id, frp_client_proxies.name, frp_client_proxies.proxy_type, frp_clients.common_config").
 		Scan(&candidates).Error; err != nil {

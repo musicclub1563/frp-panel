@@ -47,7 +47,7 @@ func (q *frpClientQueryImpl) GetFRPClient(user models.UserInfo, id string) (*mod
 		return nil, fmt.Errorf("invalid frp client query")
 	}
 	client := &models.FRPClient{}
-	if err := q.db().WithContext(requestDBContext(q.ctx)).Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ?", user.GetTenantID(), user.GetUserID(), id).First(client).Error; err != nil {
+	if err := ownerScope(q.db().WithContext(requestDBContext(q.ctx)), user).Where("tenant_id = ? AND frp_client_id = ?", user.GetTenantID(), id).First(client).Error; err != nil {
 		return nil, err
 	}
 	return client, nil
@@ -75,7 +75,7 @@ func (q *frpClientQueryImpl) ListFRPClients(user models.UserInfo, page, size int
 	if size == 0 {
 		size = 20
 	}
-	db := q.db().WithContext(requestDBContext(q.ctx)).Model(&models.FRPClient{}).Where("tenant_id = ? AND owner_user_id = ?", user.GetTenantID(), user.GetUserID())
+	db := ownerScope(q.db().WithContext(requestDBContext(q.ctx)).Model(&models.FRPClient{}), user).Where("tenant_id = ?", user.GetTenantID())
 	if keyword != "" {
 		db = db.Where("name LIKE ? ESCAPE '!'", literalLikePattern(keyword))
 	}
@@ -244,5 +244,5 @@ func requireFRPClientServer(tx *gorm.DB, user models.UserInfo, client *models.FR
 	if client.FRPServerID == nil {
 		return nil
 	}
-	return tx.Select("frp_server_id").Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), *client.FRPServerID).First(&models.FRPServer{}).Error
+	return tx.Select("frp_server_id").Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), *client.FRPServerID).First(&models.FRPServer{}).Error
 }

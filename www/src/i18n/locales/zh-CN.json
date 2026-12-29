@@ -123,7 +123,23 @@
     "account": "账号",
     "appearance": "外观",
     "connection": "连接偏好",
-    "system": "系统设置"
+    "system": "系统设置",
+    "users": "用户管理"
+  },
+  "users": {
+    "title": "用户管理",
+    "description": "公开注册已关闭，新用户只能由管理员在此创建。",
+    "role": "角色",
+    "admin": "管理员",
+    "normal": "普通用户",
+    "status": "状态",
+    "enabled": "启用",
+    "disabled": "禁用",
+    "createdAt": "创建时间",
+    "empty": "没有用户",
+    "create": "创建用户",
+    "creating": "创建中…",
+    "created": "用户已创建"
   },
   "apiTokens": {
     "title": "API 令牌",

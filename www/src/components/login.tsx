@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
+import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { useTranslation } from "react-i18next"
 import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
@@ -94,18 +94,6 @@ export function LoginComponent() {
         )}
         {t(pending ? "auth.login.pending" : "auth.login.action")}
       </Button>
-      <p className="text-ui color-muted">
-        {t("auth.login.noAccount")}
-        <Button
-          variant="link"
-          nativeButton={false}
-          render={
-            <Link to={`/register?returnTo=${encodeURIComponent(returnTo)}`} />
-          }
-        >
-          {t("auth.register.action")}
-        </Button>
-      </p>
     </form>
   )
 }

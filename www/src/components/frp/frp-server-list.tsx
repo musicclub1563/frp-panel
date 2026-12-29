@@ -379,15 +379,20 @@ function FRPServerNode({ server }: { server: FRPServerInfo }) {
     ...agentNameOptions(server.agentId ?? ""),
     enabled: !!server.agentId,
   })
-  return server.agentId ? (
+  if (!server.agentId) return <span>{t("ingress.external")}</span>
+  // Shared gateway: node may belong to another user; name lookup can
+  // legitimately fail, so show unknown instead of erroring or agentId.
+  if (!node.data?.name)
+    return (
+      <span>{t(node.isError ? "common.unknown" : "common.loading")}</span>
+    )
+  return (
     <Link
       className="text-link"
       to={`/agents/detail?id=${encodeURIComponent(server.agentId)}`}
     >
-      {node.data?.name ?? server.agentId}
+      {node.data.name}
     </Link>
-  ) : (
-    <span>{t("ingress.external")}</span>
   )
 }
 function FRPServerActions({

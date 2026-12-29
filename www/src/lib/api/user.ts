@@ -104,3 +104,49 @@ export function revokeAPIToken(
     options
   )
 }
+
+import { RegisterRequest, RegisterResponse } from "../pb/api_auth"
+import { $session } from "./session"
+
+export type AdminUser = {
+  userId: number
+  username: string
+  email: string
+  role: string
+  status: number
+  createdAt: string
+}
+
+// adminListUsers 读取全部用户（仅管理员）。
+export async function adminListUsers(): Promise<AdminUser[]> {
+  const headers = new Headers({ "Content-Type": "application/json" })
+  const token = $session.get().token
+  if (token) headers.set("Authorization", `Bearer ${token}`)
+  const response = await fetch("/api/v2/user/list", {
+    method: "POST",
+    headers,
+    credentials: "include",
+    body: "{}",
+  })
+  const data = (await response.json().catch(() => ({}))) as {
+    users?: AdminUser[]
+    error?: string
+  }
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+  return data.users ?? []
+}
+
+// adminCreateUser 由管理员创建普通用户。
+export function adminCreateUser(req: {
+  username: string
+  email: string
+  password: string
+}): Promise<RegisterResponse> {
+  return request(
+    "/api/v2/user/create",
+    "POST",
+    RegisterRequest,
+    RegisterResponse,
+    RegisterRequest.create(req)
+  )
+}

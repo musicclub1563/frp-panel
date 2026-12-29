@@ -31,7 +31,15 @@ func selectFRPClientServer(ctx *app.Context, client *models.FRPClient, serverID,
 	}
 	var owner *models.UserEntity
 	if server.PlatformAuth {
-		owner, err = dao.NewQuery(ctx).GetUserByUserID(user.GetUserID())
+		// 新版网关支持多用户认证：连接器以创建者身份登录，代理名前缀为创建者；
+		// 旧版网关只认属主，仍以属主身份绑定，升级后重绑即切换。
+		identityID := server.OwnerUserID
+		if server.AgentID != nil {
+			if conn := ctx.GetApp().GetControlConnections().AgentConnection(*server.AgentID); conn != nil && frpconfig.GatewaySupportsMultiuserAuth(conn.GetProgramVersion()) {
+				identityID = user.GetUserID()
+			}
+		}
+		owner, err = dao.NewQuery(ctx).GetUserByUserID(identityID)
 		if err != nil {
 			return err
 		}
@@ -40,8 +48,9 @@ func selectFRPClientServer(ctx *app.Context, client *models.FRPClient, serverID,
 	if err != nil {
 		return err
 	}
-	// 更换网关后仍使用当前用户名；平台认证元数据由绑定逻辑按网关类型处理。
-	config.User = user.GetUserName()
+	if !server.PlatformAuth {
+		config.User = user.GetUserName()
+	}
 	client.FRPServerID = lo.ToPtr(serverID)
 	client.CommonConfig = datatypes.NewJSONType(config)
 	return nil

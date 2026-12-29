@@ -13,6 +13,7 @@ const settingsTabs = [
   { path: "api-tokens", label: "apiTokens.title" },
   { path: "appearance", label: "settings.appearance" },
   { path: "connection", label: "settings.connection" },
+  { path: "users", label: "settings.users" },
   { path: "system", label: "settings.system" },
 ] as const
 
@@ -22,7 +23,8 @@ export function SettingsLayout() {
   const tab = useMatch("/settings/:tab")?.params.tab?.toLowerCase()
   const navigate = useNavigate()
   const tabs = settingsTabs.filter(
-    ({ path }) => path !== "system" || user?.role === "admin"
+    ({ path }) =>
+      (path !== "system" && path !== "users") || user?.role === "admin"
   )
   const active = tabs.find(({ path }) => path === tab)?.path ?? "account"
 

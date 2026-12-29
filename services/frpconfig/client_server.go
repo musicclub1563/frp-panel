@@ -13,6 +13,13 @@ import (
 	v1 "github.com/fatedier/frp/pkg/config/v1"
 )
 
+// GatewaySupportsMultiuserAuth 判断网关 Agent 版本是否支持多用户平台认证；
+// 不支持时连接器只能以网关属主身份绑定（旧行为）。
+func GatewaySupportsMultiuserAuth(programVersion string) bool {
+	return strings.HasPrefix(programVersion, defs.MultiuserAuthVersionPrefix) ||
+		strings.HasPrefix(programVersion, defs.MultiuserAuthVersionPrefixLegacy)
+}
+
 // BindClientServer returns a connection snapshot; it neither queries nor writes records.
 func BindClientServer(config v1.ClientCommonConfig, server *models.FRPServer, owner *models.UserEntity, clientID, connectURL string) (v1.ClientCommonConfig, error) {
 	if server == nil || clientID == "" {
@@ -54,7 +61,8 @@ func BindClientServer(config v1.ClientCommonConfig, server *models.FRPServer, ow
 		return v1.ClientCommonConfig{}, fmt.Errorf("unsupported selected server authentication method")
 	}
 	if server.PlatformAuth {
-		if owner == nil || !owner.Valid() || owner.TenantID != server.TenantID || owner.UserID != server.OwnerUserID || owner.UserName == "" || owner.Token == "" {
+		// owner 为登录身份：新版网关用连接器创建者，旧版网关用网关属主（调用方决定）。
+		if owner == nil || !owner.Valid() || owner.TenantID != server.TenantID || owner.UserName == "" || owner.Token == "" {
 			return v1.ClientCommonConfig{}, fmt.Errorf("invalid platform authentication identity")
 		}
 		config.User = owner.UserName

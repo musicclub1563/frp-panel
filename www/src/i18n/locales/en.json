@@ -123,7 +123,23 @@
     "account": "Account",
     "appearance": "Appearance",
     "connection": "Connection preferences",
-    "system": "System settings"
+    "system": "System settings",
+    "users": "Users"
+  },
+  "users": {
+    "title": "User management",
+    "description": "Public registration is disabled. New users can only be created here by an administrator.",
+    "role": "Role",
+    "admin": "Admin",
+    "normal": "Normal user",
+    "status": "Status",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "createdAt": "Created at",
+    "empty": "No users",
+    "create": "Create user",
+    "creating": "Creating…",
+    "created": "User created"
   },
   "apiTokens": {
     "title": "API Tokens",

@@ -19,7 +19,10 @@ func UpdateFRPClientCommonConfig(ctx *app.Context, req *pb.UpdateFRPClientCommon
 	if err != nil {
 		return nil, err
 	}
-	config.User = user.GetUserName()
+	// 共享网关连接器的 User 是网关属主（平台认证身份），不能覆盖成当前用户。
+	if config.User == "" {
+		config.User = user.GetUserName()
+	}
 	client, err := dao.NewMutation(ctx).UpdateFRPClientCommonConfig(user, req.GetFrpClientId(), req.GetExpectedVersion(), config)
 	if err != nil {
 		return nil, err

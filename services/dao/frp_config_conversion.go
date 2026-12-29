@@ -172,8 +172,8 @@ func (m *frpServerMutationImpl) ConvertFRPServerConfigMode(userInfo models.UserI
 			updates["raw_config"] = preview.RawConfig
 			updates["server_config"] = datatypes.NewJSONType(v1.ServerConfig{})
 		}
-		update := tx.Model(&models.FRPServer{}).
-			Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ? AND version = ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverID, expectedVersion).
+		update := frpServerOwnerScope(tx.Model(&models.FRPServer{}), userInfo).
+			Where("tenant_id = ? AND frp_server_id = ? AND version = ?", userInfo.GetTenantID(), serverID, expectedVersion).
 			Updates(updates)
 		if update.Error != nil {
 			return update.Error
@@ -181,7 +181,7 @@ func (m *frpServerMutationImpl) ConvertFRPServerConfigMode(userInfo models.UserI
 		if update.RowsAffected == 0 {
 			return classifyFRPServerConversionUpdate(tx, userInfo, serverID)
 		}
-		return tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverID).First(converted).Error
+		return frpServerOwnerScope(tx, userInfo).Where("tenant_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), serverID).First(converted).Error
 	})
 	if err != nil {
 		return nil, err
@@ -310,7 +310,7 @@ func loadFRPClientForConversion(db *gorm.DB, userInfo models.UserInfo, clientID 
 
 func loadFRPServerForConversion(db *gorm.DB, userInfo models.UserInfo, serverID string, expectedVersion int64) (*models.FRPServer, error) {
 	server := &models.FRPServer{}
-	if err := db.Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverID).First(server).Error; err != nil {
+	if err := frpServerOwnerScope(db, userInfo).Where("tenant_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), serverID).First(server).Error; err != nil {
 		return nil, err
 	}
 	if server.Version != expectedVersion {
@@ -338,7 +338,7 @@ func updateFRPClientConversion(tx *gorm.DB, userInfo models.UserInfo, clientID s
 
 func classifyFRPServerConversionUpdate(tx *gorm.DB, userInfo models.UserInfo, serverID string) error {
 	server := &models.FRPServer{}
-	if err := tx.Select("version").Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverID).First(server).Error; err != nil {
+	if err := frpServerOwnerScope(tx.Select("version"), userInfo).Where("tenant_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), serverID).First(server).Error; err != nil {
 		return err
 	}
 	return ErrFRPServerVersionConflict

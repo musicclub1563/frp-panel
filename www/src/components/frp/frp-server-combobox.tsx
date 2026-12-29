@@ -70,8 +70,10 @@ export function FRPServerCombobox(
   const options = listed.map((server) => ({
     id: server.frpServerId,
     label: server.name,
+    // Shared gateway: node may belong to another user; name lookup can
+    // legitimately fail, so fall back to no description (never agentId).
     description: server.agentId
-      ? (nodeNames.get(server.agentId) ?? server.agentId)
+      ? nodeNames.get(server.agentId)
       : t("ingress.external"),
   }))
   const selectedOptions = records.flatMap((record) =>
@@ -81,8 +83,7 @@ export function FRPServerCombobox(
             id: record.data.server.frpServerId,
             label: record.data.server.name,
             description: record.data.server.agentId
-              ? (nodeNames.get(record.data.server.agentId) ??
-                record.data.server.agentId)
+              ? nodeNames.get(record.data.server.agentId)
               : t("ingress.external"),
           },
         ]
@@ -115,9 +116,9 @@ export function FRPServerCombobox(
       }
       loading={search.isFetching}
       error={
-        search.error ||
-        records.find((record) => record.error)?.error ||
-        nodes.find((record) => record.error)?.error
+        search.error || records.find((record) => record.error)?.error
+        // Node-name lookup errors are non-fatal: shared gateways run on
+        // another user's node, which normal users cannot read.
       }
       hasMore={!!search.hasNextPage}
       onMore={() => {

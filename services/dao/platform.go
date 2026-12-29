@@ -47,8 +47,8 @@ func (q *platformQuery) GetPlatformResourceCounts(user models.UserInfo) (*pb.Get
 		{&models.FRPClient{}, nil, &counts.TotalFrpClientCount, &counts.BoundFrpClientCount},
 		{&models.FRPServer{}, nil, &counts.TotalFrpServerCount, &counts.BoundFrpServerCount},
 	} {
-		query := q.db().WithContext(requestDBContext(q.ctx)).Model(item.model).
-			Where("tenant_id = ? AND owner_user_id = ?", user.GetTenantID(), user.GetUserID())
+		query := ownerScope(q.db().WithContext(requestDBContext(q.ctx)).Model(item.model), user).
+			Where("tenant_id = ?", user.GetTenantID())
 		if item.scope != nil {
 			query = query.Scopes(item.scope)
 		}
@@ -71,7 +71,7 @@ func (q *platformQuery) GetOverviewResources(user models.UserInfo) (*OverviewRes
 		return nil, fmt.Errorf("invalid platform user")
 	}
 	db := q.db().WithContext(requestDBContext(q.ctx))
-	owned := db.Where("tenant_id = ? AND owner_user_id = ?", user.GetTenantID(), user.GetUserID()).Session(&gorm.Session{})
+	owned := ownerScope(db, user).Where("tenant_id = ?", user.GetTenantID()).Session(&gorm.Session{})
 	var agents []models.Agent
 	if err := owned.Model(&models.Agent{}).Scopes(visibleAgentScope).
 		Select("agent_id", "name", "desired_state", "last_seen_at", "last_remote_ip").Find(&agents).Error; err != nil {
@@ -97,9 +97,9 @@ func (q *platformQuery) GetOverviewResources(user models.UserInfo) (*OverviewRes
 	}
 
 	// 2. 按各自列表的范围读取服务与网络总数，以及 Worker 部署和接口标识。
-	services := db.Model(&models.FRPClientProxy{}).
+	services := ownerScopeCol(db.Model(&models.FRPClientProxy{}), user, "frp_clients.owner_user_id").
 		Joins("JOIN frp_clients ON frp_clients.frp_client_id = frp_client_proxies.frp_client_id AND frp_clients.tenant_id = frp_client_proxies.tenant_id").
-		Where("frp_clients.tenant_id = ? AND frp_clients.owner_user_id = ?", user.GetTenantID(), user.GetUserID()).
+		Where("frp_clients.tenant_id = ?", user.GetTenantID()).
 		Scopes(structuredFRPServices)
 	if err := services.Count(&result.ServiceCount).Error; err != nil {
 		return nil, err

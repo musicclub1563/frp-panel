@@ -61,6 +61,11 @@ const (
 const (
 	LocalHost            = "127.0.0.1"
 	FRP_Plugin_Multiuser = "multiuser"
+	// MultiuserAuthVersionPrefixes 标记支持多用户平台认证的 Agent 构建版本；
+	// Master 据此决定连接器以创建者身份还是网关属主身份绑定（旧网关兼容）。
+	// alpha-multiuser 为首个多用户版，之后统一 v1.0.x 版本号（满 10 进 1）。
+	MultiuserAuthVersionPrefixLegacy = "alpha-multiuser"
+	MultiuserAuthVersionPrefix       = "v1."
 )
 
 const (

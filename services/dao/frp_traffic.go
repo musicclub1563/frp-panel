@@ -119,7 +119,7 @@ func (q *frpTrafficQuery) GetFRPTraffic(user models.UserInfo, req *pb.GetFRPTraf
 		size = 100
 	}
 	// 3. 在统计库按日期、代理名和协议聚合。
-	db := q.ctx.GetApp().GetDBManager().GetLogDB().WithContext(requestDBContext(q.ctx)).Model(&models.FRPTraffic{}).Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ? AND day >= ? AND day <= ?", user.GetTenantID(), user.GetUserID(), req.GetFrpServerId(), start, end)
+	db := ownerScope(q.ctx.GetApp().GetDBManager().GetLogDB().WithContext(requestDBContext(q.ctx)).Model(&models.FRPTraffic{}), user).Where("tenant_id = ? AND frp_server_id = ? AND day >= ? AND day <= ?", user.GetTenantID(), req.GetFrpServerId(), start, end)
 	if names != nil {
 		db = db.Where("proxy_name IN ?", names)
 	}

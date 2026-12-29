@@ -137,7 +137,7 @@ func (q *frpClientQueryImpl) SearchFRPClientProxies(userInfo models.UserInfo, fi
 	serverIDs = slices.Compact(serverIDs)
 	if len(serverIDs) > 0 {
 		var owned int64
-		if err := db.Model(&models.FRPServer{}).Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id IN ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverIDs).Count(&owned).Error; err != nil {
+		if err := db.Model(&models.FRPServer{}).Where("tenant_id = ? AND frp_server_id IN ?", userInfo.GetTenantID(), serverIDs).Count(&owned).Error; err != nil {
 			return nil, 0, err
 		}
 		if owned != int64(len(serverIDs)) {
@@ -149,9 +149,9 @@ func (q *frpClientQueryImpl) SearchFRPClientProxies(userInfo models.UserInfo, fi
 			return nil, 0, err
 		}
 	}
-	db = db.Model(&models.FRPClientProxy{}).
+	db = ownerScopeCol(db.Model(&models.FRPClientProxy{}), userInfo, "frp_clients.owner_user_id").
 		Joins("JOIN frp_clients ON frp_clients.frp_client_id = frp_client_proxies.frp_client_id AND frp_clients.tenant_id = frp_client_proxies.tenant_id").
-		Where("frp_clients.tenant_id = ? AND frp_clients.owner_user_id = ?", userInfo.GetTenantID(), userInfo.GetUserID())
+		Where("frp_clients.tenant_id = ?", userInfo.GetTenantID())
 	if filter.ClientID != "" {
 		db = db.Where("frp_clients.frp_client_id = ?", filter.ClientID)
 	}
@@ -453,8 +453,8 @@ func (m *frpServerMutationImpl) UpdateFRPServerStructuredConfig(userInfo models.
 	db := m.ctx.GetApp().GetDBManager().GetDefaultDB().WithContext(requestDBContext(m.ctx))
 	server := &models.FRPServer{}
 	err = db.Transaction(func(tx *gorm.DB) error {
-		update := tx.Model(&models.FRPServer{}).
-			Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ? AND config_mode = ? AND version = ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverID, models.FRPConfigModeStructured, expectedVersion).
+		update := frpServerOwnerScope(tx.Model(&models.FRPServer{}), userInfo).
+			Where("tenant_id = ? AND frp_server_id = ? AND config_mode = ? AND version = ?", userInfo.GetTenantID(), serverID, models.FRPConfigModeStructured, expectedVersion).
 			Updates(map[string]any{"server_config": datatypes.NewJSONType(*copied), "version": expectedVersion + 1})
 		if update.Error != nil {
 			return update.Error
@@ -462,7 +462,7 @@ func (m *frpServerMutationImpl) UpdateFRPServerStructuredConfig(userInfo models.
 		if update.RowsAffected == 0 {
 			return classifyFRPServerConfigUpdate(tx, userInfo, serverID)
 		}
-		return tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverID).First(server).Error
+		return frpServerOwnerScope(tx, userInfo).Where("tenant_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), serverID).First(server).Error
 	})
 	if err != nil {
 		return nil, err
@@ -492,7 +492,7 @@ func advanceStructuredFRPClientVersion(tx *gorm.DB, userInfo models.UserInfo, cl
 
 func classifyFRPServerConfigUpdate(tx *gorm.DB, userInfo models.UserInfo, serverID string) error {
 	server := &models.FRPServer{}
-	if err := tx.Select("config_mode", "version").Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), serverID).First(server).Error; err != nil {
+	if err := frpServerOwnerScope(tx.Select("config_mode", "version"), userInfo).Where("tenant_id = ? AND frp_server_id = ?", userInfo.GetTenantID(), serverID).First(server).Error; err != nil {
 		return err
 	}
 	if server.ConfigMode != models.FRPConfigModeStructured {
@@ -603,6 +603,9 @@ func validateFRPClientConfigQuery(userInfo models.UserInfo, clientID string) err
 }
 
 func requireOwnedFRPClient(db *gorm.DB, userInfo models.UserInfo, clientID string) error {
-	return db.Select("frp_client_id").Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), clientID).
+	// Read-only gate: admins may read any client's proxies/visitors (shared-gateway
+	// admin patch); normal users remain owner-only. Mutations keep their own
+	// owner checks and do not go through here.
+	return ownerScope(db.Select("frp_client_id"), userInfo).Where("tenant_id = ? AND frp_client_id = ?", userInfo.GetTenantID(), clientID).
 		First(&models.FRPClient{}).Error
 }

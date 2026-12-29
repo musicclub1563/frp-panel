@@ -113,6 +113,7 @@ const SettingsLayout = lazyPage(
   "SettingsLayout"
 )
 const SystemPage = lazyPage(() => import("@/app/settings/system"), "SystemPage")
+const UsersPage = lazyPage(() => import("@/app/settings/users"), "UsersPage")
 
 function RequireUser({ signedIn }: { signedIn: boolean }) {
   const location = useLocation()
@@ -182,6 +183,16 @@ export function AppRouter() {
             <Route path="api-tokens" element={<APITokensPage />} />
             <Route path="appearance" element={<AppearancePage />} />
             <Route path="connection" element={<ConnectionPage />} />
+            <Route
+              path="users"
+              element={
+                user?.role === "admin" ? (
+                  <UsersPage />
+                ) : (
+                  <Navigate to="/settings/account" replace />
+                )
+              }
+            />
             <Route
               path="system"
               element={

@@ -123,7 +123,23 @@
     "account": "Compte",
     "appearance": "Apparence",
     "connection": "Préférences de connexion",
-    "system": "Paramètres système"
+    "system": "Paramètres système",
+    "users": "Utilisateurs"
+  },
+  "users": {
+    "title": "Gestion des utilisateurs",
+    "description": "L’inscription publique est désactivée. Seul un administrateur peut créer des utilisateurs ici.",
+    "role": "Rôle",
+    "admin": "Administrateur",
+    "normal": "Utilisateur normal",
+    "status": "Statut",
+    "enabled": "Activé",
+    "disabled": "Désactivé",
+    "createdAt": "Créé le",
+    "empty": "Aucun utilisateur",
+    "create": "Créer l’utilisateur",
+    "creating": "Création…",
+    "created": "Utilisateur créé"
   },
   "apiTokens": {
     "title": "Jetons API",

@@ -44,8 +44,8 @@ func (q *agentQueryImpl) GetAgent(user models.UserInfo, id string) (*models.Agen
 		return nil, fmt.Errorf("invalid agent query")
 	}
 	agent := &models.Agent{}
-	if err := q.db().WithContext(requestDBContext(q.ctx)).Where("tenant_id = ? AND owner_user_id = ? AND agent_id = ?",
-		user.GetTenantID(), user.GetUserID(), id).First(agent).Error; err != nil {
+	if err := ownerScope(q.db().WithContext(requestDBContext(q.ctx)), user).Where("tenant_id = ? AND agent_id = ?",
+		user.GetTenantID(), id).First(agent).Error; err != nil {
 		return nil, err
 	}
 	return agent, nil
@@ -55,8 +55,8 @@ func (q *agentQueryImpl) GetAgent(user models.UserInfo, id string) (*models.Agen
 func (q *agentQueryImpl) FindAgentsByName(user models.UserInfo, name string) ([]models.Agent, error) {
 	// 1. 读取最多两个匹配的节点。
 	var agents []models.Agent
-	err := q.db().WithContext(requestDBContext(q.ctx)).
-		Where("tenant_id = ? AND owner_user_id = ? AND name = ?", user.GetTenantID(), user.GetUserID(), name).
+	err := ownerScope(q.db().WithContext(requestDBContext(q.ctx)), user).
+		Where("tenant_id = ? AND name = ?", user.GetTenantID(), name).
 		Limit(2).Find(&agents).Error
 	return agents, err
 }
@@ -95,8 +95,8 @@ func (q *agentQueryImpl) ListAgents(user models.UserInfo, page, size int, keywor
 	if size == 0 {
 		size = 20
 	}
-	db := q.db().WithContext(requestDBContext(q.ctx)).Model(&models.Agent{}).
-		Where("tenant_id = ? AND owner_user_id = ?", user.GetTenantID(), user.GetUserID())
+	db := ownerScope(q.db().WithContext(requestDBContext(q.ctx)).Model(&models.Agent{}), user).
+		Where("tenant_id = ?", user.GetTenantID())
 	if keyword != "" {
 		db = db.Where("name LIKE ? ESCAPE '!'", literalLikePattern(keyword))
 	}

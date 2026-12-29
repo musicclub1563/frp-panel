@@ -45,6 +45,11 @@ func (a *localAuth) update(snapshot *pb.FRPServerAuth) error {
 	if snapshot == nil || (len(snapshot.TokenSha256) != 0 && (len(snapshot.TokenSha256) != sha256.Size || snapshot.User == "")) {
 		return fmt.Errorf("invalid local frp authentication snapshot")
 	}
+	for _, u := range snapshot.Users {
+		if u == nil || u.User == "" || len(u.TokenSha256) != sha256.Size {
+			return fmt.Errorf("invalid local frp authentication snapshot")
+		}
+	}
 	a.snapshot.Store(proto.Clone(snapshot).(*pb.FRPServerAuth))
 	return nil
 }
@@ -73,8 +78,18 @@ func (a *localAuth) login(w http.ResponseWriter, r *http.Request) {
 	token := content.Metas[defs.FRPAuthTokenKey]
 	digest := sha256.Sum256([]byte(token))
 	result := plugin.Response{Reject: true, RejectReason: "invalid meta token"}
-	if token != "" && content.User == snapshot.User && subtle.ConstantTimeCompare(digest[:], snapshot.TokenSha256) == 1 {
-		result = plugin.Response{Unchange: true}
+	if token != "" {
+		// 多用户快照优先；无 users 时回退旧版单用户（网关属主）字段。
+		if len(snapshot.Users) > 0 {
+			for _, u := range snapshot.Users {
+				if content.User == u.User && subtle.ConstantTimeCompare(digest[:], u.TokenSha256) == 1 {
+					result = plugin.Response{Unchange: true}
+					break
+				}
+			}
+		} else if content.User == snapshot.User && subtle.ConstantTimeCompare(digest[:], snapshot.TokenSha256) == 1 {
+			result = plugin.Response{Unchange: true}
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(result)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/VaalaCat/frp-panel/models"
 	"github.com/VaalaCat/frp-panel/pb"
+	"github.com/VaalaCat/frp-panel/services/app"
 	"github.com/VaalaCat/frp-panel/services/frpconfig"
 	frpnative "github.com/fatedier/frp/pkg/config"
 	v1 "github.com/fatedier/frp/pkg/config/v1"
@@ -76,7 +77,7 @@ func (q *frpClientQueryImpl) GetFRPService(user models.UserInfo, id string) (*mo
 	return proxy, client, err
 }
 
-func selectServiceClient(tx *gorm.DB, user models.UserInfo, placement FRPServicePlacement) (*models.FRPClient, bool, error) {
+func selectServiceClient(ctx *app.Context, tx *gorm.DB, user models.UserInfo, placement FRPServicePlacement) (*models.FRPClient, bool, error) {
 	if user == nil || !user.Valid() || placement.AgentID == "" || placement.FRPServerID == "" {
 		return nil, false, fmt.Errorf("node and public entry are required")
 	}
@@ -88,13 +89,20 @@ func selectServiceClient(tx *gorm.DB, user models.UserInfo, placement FRPService
 		return nil, false, err
 	}
 	server := &models.FRPServer{}
-	if err := tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), placement.FRPServerID).First(server).Error; err != nil {
+	if err := tx.Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), placement.FRPServerID).First(server).Error; err != nil {
 		return nil, false, err
 	}
 	var owner *models.UserEntity
 	if server.PlatformAuth {
+		// 与 selectFRPClientServer 一致：新版网关以创建者身份，旧版以属主身份。
+		identityID := server.OwnerUserID
+		if server.AgentID != nil && ctx != nil {
+			if conn := ctx.GetApp().GetControlConnections().AgentConnection(*server.AgentID); conn != nil && frpconfig.GatewaySupportsMultiuserAuth(conn.GetProgramVersion()) {
+				identityID = user.GetUserID()
+			}
+		}
 		owner = &models.UserEntity{}
-		if err := tx.Table("users").Where("user_id = ? AND tenant_id = ? AND deleted_at IS NULL", user.GetUserID(), user.GetTenantID()).First(owner).Error; err != nil {
+		if err := tx.Table("users").Where("user_id = ? AND tenant_id = ? AND deleted_at IS NULL", identityID, server.TenantID).First(owner).Error; err != nil {
 			return nil, false, err
 		}
 	}
@@ -169,7 +177,7 @@ func (m *frpClientMutationImpl) CreateFRPService(user models.UserInfo, placement
 	}
 	result := &FRPServiceMutationResult{Proxy: proxy}
 	err = m.ctx.GetApp().GetDBManager().GetDefaultDB().WithContext(requestDBContext(m.ctx)).Transaction(func(tx *gorm.DB) error {
-		client, created, err := selectServiceClient(tx, user, placement)
+		client, created, err := selectServiceClient(m.ctx, tx, user, placement)
 		if err != nil {
 			return err
 		}
@@ -234,7 +242,7 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 		created := false
 		if placement != nil && placement.ConnectURL != nil {
 			server := &models.FRPServer{}
-			if err := tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), placement.FRPServerID).First(server).Error; err != nil {
+			if err := tx.Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), placement.FRPServerID).First(server).Error; err != nil {
 				return err
 			}
 			if *placement.ConnectURL == "" {
@@ -245,7 +253,7 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 			}
 		}
 		if placement != nil && (placement.AgentID != lo.FromPtr(old.AgentID) || placement.FRPServerID != lo.FromPtr(old.FRPServerID) || (placement.ConnectURL != nil && *placement.ConnectURL != frpconfig.ClientServerURL(old.CommonConfig.Data()))) {
-			next, created, err = selectServiceClient(tx, user, *placement)
+			next, created, err = selectServiceClient(m.ctx, tx, user, *placement)
 			if err != nil {
 				return err
 			}
@@ -469,7 +477,7 @@ func validateServiceListeners(tx *gorm.DB, user models.UserInfo, proxy *models.F
 		return nil
 	} // Node-dependent fields remain runtime diagnostics.
 	server := &models.FRPServer{}
-	if err := tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_server_id = ?", user.GetTenantID(), user.GetUserID(), *client.FRPServerID).First(server).Error; err != nil {
+	if err := tx.Where("tenant_id = ? AND frp_server_id = ?", user.GetTenantID(), *client.FRPServerID).First(server).Error; err != nil {
 		return err
 	}
 	config := server.ServerConfig.Data()
@@ -653,9 +661,9 @@ func countFRPServices(db *gorm.DB, user models.UserInfo, ids []string, column st
 		Count int64
 	}
 	key := "frp_clients." + column
-	query := db.Model(&models.FRPClientProxy{}).
+	query := ownerScopeCol(db.Model(&models.FRPClientProxy{}), user, "frp_clients.owner_user_id").
 		Joins("JOIN frp_clients ON frp_clients.frp_client_id = frp_client_proxies.frp_client_id AND frp_clients.tenant_id = frp_client_proxies.tenant_id").
-		Where("frp_clients.tenant_id = ? AND frp_clients.owner_user_id = ?", user.GetTenantID(), user.GetUserID()).
+		Where("frp_clients.tenant_id = ?", user.GetTenantID()).
 		Scopes(structuredFRPServices).Where(key+" IN ?", ids).Select(key + " AS id, COUNT(*) AS count").Group(key)
 	if err := query.Scan(&rows).Error; err != nil {
 		return nil, err
