@@ -157,6 +157,65 @@ func TestServiceMoveKeepsIDAndRollsBack(t *testing.T) {
 	}
 }
 
+func TestAdminCanReadAndManageOtherUsersService(t *testing.T) {
+	ctx, owner := newFRPClientConfigTestContext(t)
+	admin := &models.UserEntity{UserID: owner.GetUserID() + 10, TenantID: owner.GetTenantID(), Role: defs.UserRole_Admin, Status: models.STATUS_NORMAL}
+	other := &models.UserEntity{UserID: owner.GetUserID() + 11, TenantID: owner.GetTenantID(), Status: models.STATUS_NORMAL}
+	require.NoError(t, NewMutation(ctx).CreateFRPServer(owner, &models.FRPServer{
+		FRPServerID: "entry", Name: "entry", ConnectURLs: []string{"tcp://entry.test:7000"},
+		ConfigMode: models.FRPConfigModeStructured, ConfigFormat: pb.FRPConfigFormat_FRP_CONFIG_FORMAT_JSON,
+		DesiredState: pb.FRPDesiredState_FRP_DESIRED_STATE_RUNNING,
+		ServerConfig: datatypes.NewJSONType(v1.ServerConfig{BindPort: 7000}),
+	}))
+	created, err := NewMutation(ctx).CreateFRPService(owner, FRPServicePlacement{AgentID: "a1", FRPServerID: "entry"}, serviceTestSource("owner-svc", "tcp", 18080), "")
+	require.NoError(t, err)
+	proxyID, clientID := created.Proxy.FRPClientProxyID, created.Client.FRPClientID
+
+	// 普通用户仍只能看到和操作自己的服务。
+	_, _, err = NewQuery(ctx).GetFRPService(other, proxyID)
+	require.Error(t, err)
+	_, err = NewMutation(ctx).UpdateFRPService(other, clientID, proxyID, 1, nil, nil, lo.ToPtr(true), nil)
+	require.Error(t, err)
+	_, err = NewMutation(ctx).DeleteFRPService(other, clientID, proxyID, 1)
+	require.Error(t, err)
+
+	// 管理员可以读取租户内其他用户的服务详情和快照。
+	got, gotClient, err := NewQuery(ctx).GetFRPService(admin, proxyID)
+	require.NoError(t, err)
+	require.Equal(t, proxyID, got.FRPClientProxyID)
+	require.Equal(t, clientID, gotClient.FRPClientID)
+	snapshot, snapshotClient, err := NewQuery(ctx).GetFRPClientProxySnapshot(admin, clientID, proxyID)
+	require.NoError(t, err)
+	require.Equal(t, proxyID, snapshot.FRPClientProxyID)
+	require.Equal(t, clientID, snapshotClient.FRPClientID)
+
+	// 管理员可以停用、改公网地址，服务仍归属原用户。
+	stopped := true
+	updated, err := NewMutation(ctx).UpdateFRPService(admin, clientID, proxyID, 1, nil, nil, &stopped, nil)
+	require.NoError(t, err)
+	require.True(t, updated.Proxy.Stopped)
+	require.Equal(t, clientID, updated.Client.FRPClientID)
+	require.Equal(t, owner.GetUserID(), updated.Client.OwnerUserID)
+	require.EqualValues(t, 2, updated.Client.Version)
+	pub, _, err := NewMutation(ctx).UpdateFRPClientProxyPublicURL(admin, clientID, proxyID, 2, "tcp://public.test:18080")
+	require.NoError(t, err)
+	require.Equal(t, "tcp://public.test:18080", pub.PublicURL)
+
+	ownerView, ownerClient, err := NewQuery(ctx).GetFRPService(owner, proxyID)
+	require.NoError(t, err)
+	require.True(t, ownerView.Stopped)
+	require.Equal(t, "tcp://public.test:18080", ownerView.PublicURL)
+	require.Equal(t, clientID, ownerClient.FRPClientID)
+
+	// 管理员删除后，自动创建的空闲连接器也按原属主回收。
+	deleted, err := NewMutation(ctx).DeleteFRPService(admin, clientID, proxyID, 2)
+	require.NoError(t, err)
+	require.Len(t, deleted.Changes, 1)
+	require.True(t, deleted.Changes[0].Deleted)
+	_, _, err = NewQuery(ctx).GetFRPService(owner, proxyID)
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+}
+
 func TestServiceReclaimPreservesDependencies(t *testing.T) {
 	ctx, owner := newFRPClientConfigTestContext(t)
 	require.NoError(t, NewMutation(ctx).CreateFRPServer(owner, &models.FRPServer{FRPServerID: "entry", Name: "entry", ConnectURLs: []string{"tcp://entry.test:7000"}, ConfigMode: models.FRPConfigModeStructured, ConfigFormat: pb.FRPConfigFormat_FRP_CONFIG_FORMAT_JSON, DesiredState: pb.FRPDesiredState_FRP_DESIRED_STATE_RUNNING, ServerConfig: datatypes.NewJSONType(v1.ServerConfig{BindPort: 7000})}))

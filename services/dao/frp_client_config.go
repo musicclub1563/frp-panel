@@ -86,7 +86,7 @@ func (q *frpClientQueryImpl) GetFRPClientProxySnapshot(user models.UserInfo, par
 	}
 	proxy, client := &models.FRPClientProxy{}, &models.FRPClient{}
 	err := q.db().WithContext(requestDBContext(q.ctx)).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ?", user.GetTenantID(), user.GetUserID(), parentID).First(client).Error; err != nil {
+		if err := ownerScope(tx.Where("tenant_id = ? AND frp_client_id = ?", user.GetTenantID(), parentID), user).First(client).Error; err != nil {
 			return err
 		}
 		return tx.Where("tenant_id = ? AND frp_client_id = ? AND frp_client_proxy_id = ?", user.GetTenantID(), parentID, id).First(proxy).Error
@@ -272,7 +272,7 @@ func (m *frpClientMutationImpl) UpdateFRPClientProxyPublicURL(user models.UserIn
 	proxy, client := &models.FRPClientProxy{}, &models.FRPClient{}
 	err := m.ctx.GetApp().GetDBManager().GetDefaultDB().WithContext(requestDBContext(m.ctx)).Transaction(func(tx *gorm.DB) error {
 		// 与运行配置修改按相同的父行顺序互斥，保留编辑时的身份与版本校验。
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ?", user.GetTenantID(), user.GetUserID(), clientID).First(client).Error; err != nil {
+		if err := ownerScope(tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("tenant_id = ? AND frp_client_id = ?", user.GetTenantID(), clientID), user).First(client).Error; err != nil {
 			return err
 		}
 		if client.Version != expectedVersion {
@@ -300,6 +300,12 @@ func (m *frpClientMutationImpl) UpdateFRPClientProxy(userInfo models.UserInfo, c
 	if err := validateFRPClientProxy(proxy); err != nil {
 		return nil, err
 	}
+	owner := userInfo
+	parentClient := &models.FRPClient{}
+	if err := m.ctx.GetApp().GetDBManager().GetDefaultDB().WithContext(requestDBContext(m.ctx)).
+		Where("tenant_id = ? AND frp_client_id = ?", userInfo.GetTenantID(), clientID).First(parentClient).Error; err == nil {
+		owner = effectiveServiceOwner(userInfo, parentClient)
+	}
 	record := *proxy
 	record.FRPClientID = clientID
 	client, err := m.mutateClientConfig(userInfo, clientID, expectedVersion, func(tx *gorm.DB) error {
@@ -318,7 +324,7 @@ func (m *frpClientMutationImpl) UpdateFRPClientProxy(userInfo models.UserInfo, c
 		// 关联只在 ingress 创建时写入，配置编辑沿用已有 Worker。
 		record.WorkerID = existing.WorkerID
 		if record.WorkerID != nil {
-			if err := setWorkerIngressConfig(tx, userInfo, clientID, &record); err != nil {
+			if err := setWorkerIngressConfig(tx, owner, clientID, &record); err != nil {
 				return err
 			}
 		}
@@ -326,7 +332,7 @@ func (m *frpClientMutationImpl) UpdateFRPClientProxy(userInfo models.UserInfo, c
 		if err := tx.Where("tenant_id = ? AND frp_client_id = ?", record.TenantID, clientID).First(parent).Error; err != nil {
 			return err
 		}
-		if err := validateServiceListeners(tx, userInfo, &record, parent); err != nil {
+		if err := validateServiceListeners(tx, owner, &record, parent); err != nil {
 			return err
 		}
 		updates := map[string]any{
@@ -471,8 +477,8 @@ func (m *frpServerMutationImpl) UpdateFRPServerStructuredConfig(userInfo models.
 }
 
 func advanceStructuredFRPClientVersion(tx *gorm.DB, userInfo models.UserInfo, clientID string, expectedVersion int64) error {
-	update := tx.Model(&models.FRPClient{}).
-		Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ? AND config_mode = ? AND version = ?", userInfo.GetTenantID(), userInfo.GetUserID(), clientID, models.FRPConfigModeStructured, expectedVersion).
+	update := ownerScope(tx.Model(&models.FRPClient{}), userInfo).
+		Where("tenant_id = ? AND frp_client_id = ? AND config_mode = ? AND version = ?", userInfo.GetTenantID(), clientID, models.FRPConfigModeStructured, expectedVersion).
 		Update("version", expectedVersion+1)
 	if update.Error != nil {
 		return update.Error
@@ -481,7 +487,7 @@ func advanceStructuredFRPClientVersion(tx *gorm.DB, userInfo models.UserInfo, cl
 		return nil
 	}
 	client := &models.FRPClient{}
-	if err := tx.Select("config_mode", "version").Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), clientID).First(client).Error; err != nil {
+	if err := ownerScope(tx.Select("config_mode", "version"), userInfo).Where("tenant_id = ? AND frp_client_id = ?", userInfo.GetTenantID(), clientID).First(client).Error; err != nil {
 		return err
 	}
 	if client.ConfigMode != models.FRPConfigModeStructured {
@@ -502,9 +508,8 @@ func classifyFRPServerConfigUpdate(tx *gorm.DB, userInfo models.UserInfo, server
 }
 
 func validateFRPClientAggregate(tx *gorm.DB, userInfo models.UserInfo, clientID string) (*models.FRPClient, error) {
-
 	client := &models.FRPClient{}
-	if err := tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ?", userInfo.GetTenantID(), userInfo.GetUserID(), clientID).First(client).Error; err != nil {
+	if err := ownerScope(tx.Where("tenant_id = ? AND frp_client_id = ?", userInfo.GetTenantID(), clientID), userInfo).First(client).Error; err != nil {
 		return nil, err
 	}
 	proxies := []*models.FRPClientProxy{}

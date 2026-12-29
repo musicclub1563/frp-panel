@@ -56,7 +56,8 @@ func ownedService(tx *gorm.DB, user models.UserInfo, id string) (*models.FRPClie
 		return nil, nil, err
 	}
 	client := &models.FRPClient{}
-	if err := tx.Where("tenant_id = ? AND owner_user_id = ? AND frp_client_id = ?", user.GetTenantID(), user.GetUserID(), proxy.FRPClientID).First(client).Error; err != nil {
+	// 管理员可以查看/管理租户内其他用户的服务；普通用户仍只能访问自己的服务。
+	if err := ownerScope(tx.Where("tenant_id = ? AND frp_client_id = ?", user.GetTenantID(), proxy.FRPClientID), user).First(client).Error; err != nil {
 		return nil, nil, err
 	}
 	// 与 structuredFRPServices 同一定义：结构化配置连接器上的代理都是服务，连接器没有节点或网关也一样。
@@ -64,6 +65,21 @@ func ownedService(tx *gorm.DB, user models.UserInfo, id string) (*models.FRPClie
 		return nil, nil, gorm.ErrRecordNotFound
 	}
 	return proxy, client, nil
+}
+
+// effectiveServiceOwner 返回服务实际归属用户：管理员代管他人服务时，内部仍按原属主维护连接器和权限。
+func effectiveServiceOwner(user models.UserInfo, client *models.FRPClient) models.UserInfo {
+	if user == nil || client == nil || client.OwnerUserID == user.GetUserID() {
+		return user
+	}
+	if !user.IsAdmin() {
+		return user
+	}
+	return &models.UserEntity{
+		UserID:   client.OwnerUserID,
+		TenantID: client.TenantID,
+		Status:   models.STATUS_NORMAL,
+	}
 }
 
 func (q *frpClientQueryImpl) GetFRPService(user models.UserInfo, id string) (*models.FRPClientProxy, *models.FRPClient, error) {
@@ -234,6 +250,7 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 		if err != nil {
 			return err
 		}
+		owner := effectiveServiceOwner(user, old)
 		if old.FRPClientID != parentID || old.Version != version {
 			return ErrFRPClientVersionConflict
 		}
@@ -253,7 +270,7 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 			}
 		}
 		if placement != nil && (placement.AgentID != lo.FromPtr(old.AgentID) || placement.FRPServerID != lo.FromPtr(old.FRPServerID) || (placement.ConnectURL != nil && *placement.ConnectURL != frpconfig.ClientServerURL(old.CommonConfig.Data()))) {
-			next, created, err = selectServiceClient(m.ctx, tx, user, *placement)
+			next, created, err = selectServiceClient(m.ctx, tx, owner, *placement)
 			if err != nil {
 				return err
 			}
@@ -276,7 +293,7 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 		slices.SortFunc(parents, func(a, b *models.FRPClient) int { return strings.Compare(a.FRPClientID, b.FRPClientID) })
 		// 父版本 CAS 按稳定顺序取得数据库写锁，再修改成员。
 		for _, parent := range parents {
-			if err := advanceStructuredFRPClientVersion(tx, user, parent.FRPClientID, parent.Version); err != nil {
+			if err := advanceStructuredFRPClientVersion(tx, owner, parent.FRPClientID, parent.Version); err != nil {
 				return err
 			}
 			parent.Version++
@@ -306,14 +323,14 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 						return err
 					}
 				}
-				if err := setWorkerIngressConfig(tx, user, next.FRPClientID, proxy); err != nil {
+				if err := setWorkerIngressConfig(tx, owner, next.FRPClientID, proxy); err != nil {
 					return err
 				}
 			}
-			if err := updateServiceStart(tx, user, old, oldName, proxy.Name, old.FRPClientID != next.FRPClientID); err != nil {
+			if err := updateServiceStart(tx, owner, old, oldName, proxy.Name, old.FRPClientID != next.FRPClientID); err != nil {
 				return err
 			}
-			if err := validateServiceListeners(tx, user, proxy, next); err != nil {
+			if err := validateServiceListeners(tx, owner, proxy, next); err != nil {
 				return err
 			}
 			updates := map[string]any{
@@ -328,7 +345,7 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 			}
 		}
 		if remove {
-			if err := updateServiceStart(tx, user, old, oldName, proxy.Name, true); err != nil {
+			if err := updateServiceStart(tx, owner, old, oldName, proxy.Name, true); err != nil {
 				return err
 			}
 		}
@@ -337,12 +354,12 @@ func (m *frpClientMutationImpl) mutateFRPService(user models.UserInfo, parentID,
 			if parent == next && old.FRPClientID == next.FRPClientID && len(result.Changes) > 0 {
 				continue
 			}
-			if _, err := validateFRPClientAggregate(tx, user, parent.FRPClientID); err != nil {
+			if _, err := validateFRPClientAggregate(tx, owner, parent.FRPClientID); err != nil {
 				return err
 			}
 			deleted := false
 			if parent == old && (remove || old.FRPClientID != next.FRPClientID) {
-				deleted, err = reclaimServiceClient(tx, user, old)
+				deleted, err = reclaimServiceClient(tx, owner, old)
 				if err != nil {
 					return err
 				}
