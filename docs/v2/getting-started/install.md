@@ -16,12 +16,12 @@
 
 ### 1. 下载或构建可执行文件并核验子命令
 
-在 [GitHub Releases](https://github.com/VaalaCat/frp-panel/releases) 查看并下载对应你系统与 CPU 架构的构建包（也可按你的目标版本标签替换下载链接）：
+在 [GitHub Releases](https://github.com/musicclub1563/frp-panel/releases) 或 [CNB Releases](https://cnb.cool/musicclub1563/frp-panel/-/releases) 查看并下载对应你系统与 CPU 架构的构建包（默认 `latest`，也可按目标版本标签替换下载链接）：
 
 ```bash
 # Linux amd64 下载示例（arm64 请将 amd64 替换为 arm64）
 curl -fsSL -o frp-panel \
-  https://github.com/VaalaCat/frp-panel/releases/latest/download/frp-panel-linux-amd64
+  https://github.com/musicclub1563/frp-panel/releases/latest/download/frp-panel-linux-amd64
 chmod +x frp-panel
 sudo mv frp-panel /usr/local/bin/frp-panel
 

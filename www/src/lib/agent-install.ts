@@ -1,4 +1,5 @@
 import {
+  agentCNBFallbackURL,
   agentConnectionArgs,
   buildAgentDeployCommand,
   quoteAgentShellArg,
@@ -15,34 +16,33 @@ type AgentInstallInput = {
   settings: AgentDeploySettings
 }
 
+export type AgentReleaseSource = "github" | "cnb"
+
 export function resolveAgentReleaseTag(platformTag?: string, draft?: string) {
-  return draft?.trim() || platformTag || "latest"
+  return draft?.trim() || platformTag?.trim() || "latest"
 }
 
 export function agentReleaseURL(
   system: AgentDeploySettings["system"],
   architecture: AgentDeploySettings["architecture"],
   version = "latest",
-  githubProxy = ""
+  githubProxy = "",
+  source: AgentReleaseSource = "github"
 ) {
   version = version.trim() || "latest"
+  const asset = `frp-panel-${system}-${architecture}${system === "windows" ? ".exe" : ""}`
+  if (source === "cnb") {
+    return `https://cnb.cool/musicclub1563/frp-panel/-/releases/download/${encodeURIComponent(version)}/${asset}`
+  }
   const release =
     version === "latest"
       ? "latest/download"
       : `download/${encodeURIComponent(version)}`
-  const url = `https://github.com/musicclub1563/frp-panel/releases/${release}/frp-panel-${system}-${architecture}${system === "windows" ? ".exe" : ""}`
+  const url = `https://github.com/musicclub1563/frp-panel/releases/${release}/${asset}`
   return githubProxy ? githubProxy.replace(/\/?$/, "/") + url : url
 }
 
-// 从 GitHub Release 地址推导 CNB 兜底地址（GitHub 下载太慢时自动切换）。
-export function agentCNBFallbackURL(binaryUrl: string) {
-  const match = binaryUrl.match(
-    /github\.com\/musicclub1563\/frp-panel\/releases\/(?:latest\/download|download\/([^/]+))\/([^/?#]+)/
-  )
-  if (!match) return ""
-  const version = match[1] || "latest"
-  return `https://cnb.cool/musicclub1563/frp-panel/-/releases/download/${version}/${match[2]}`
-}
+export { agentCNBFallbackURL }
 
 export function buildAgentEnvFile({
   agentId,
@@ -93,13 +93,17 @@ export function buildAgentInstallCommand(
 
     // 1. Windows 下载成功后停止旧进程，再替换二进制。
     if (windows) {
+      const fallback = agentCNBFallbackURL(settings.binaryUrl)
+      const download = fallback
+        ? `try { Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile "$frppBinary.new" -TimeoutSec 90 -ErrorAction Stop } catch { Invoke-WebRequest -Uri ${quote(fallback)} -OutFile "$frppBinary.new" -ErrorAction Stop }`
+        : `Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile "$frppBinary.new" -ErrorAction Stop`
       return [
         "$frppInstallDir = Join-Path $env:ProgramData 'frpp-agent-v02'",
         "New-Item -ItemType Directory -Force -Path $frppInstallDir -ErrorAction Stop | Out-Null",
         "icacls $frppInstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null",
         "if ($LASTEXITCODE -ne 0) { throw 'Cannot protect Agent installation' }",
         "$frppBinary = Join-Path $frppInstallDir 'frp-panel.exe'",
-        `try { Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile "$frppBinary.new" -TimeoutSec 90 -ErrorAction Stop } catch { Invoke-WebRequest -Uri ${quote(agentCNBFallbackURL(settings.binaryUrl) || settings.binaryUrl)} -OutFile "$frppBinary.new" -ErrorAction Stop }`,
+        download,
         "if (Test-Path $frppBinary) { try { & $frppBinary stop agent } catch {} }",
         'Move-Item -LiteralPath "$frppBinary.new" -Destination $frppBinary -Force -ErrorAction Stop',
         `& $frppBinary install ${args}`,
@@ -110,11 +114,13 @@ export function buildAgentInstallCommand(
     }
 
     // 2. Unix 安装到固定路径，凭据由 CLI 写入服务配置。
+    const fallback = agentCNBFallbackURL(settings.binaryUrl)
+    const download = fallback
+      ? `(sudo curl -fSL --speed-limit 102400 --speed-time 15 ${quote(settings.binaryUrl)} -o /usr/local/bin/frp-panel.new || sudo curl -fSL ${quote(fallback)} -o /usr/local/bin/frp-panel.new)`
+      : `sudo curl -fSL ${quote(settings.binaryUrl)} -o /usr/local/bin/frp-panel.new`
     return [
       "sudo mkdir -p /usr/local/bin",
-      agentCNBFallbackURL(settings.binaryUrl)
-        ? `sudo sh -c 'curl -fSL --speed-limit 102400 --speed-time 15 ${quote(settings.binaryUrl)} -o /usr/local/bin/frp-panel.new || curl -fSL ${quote(agentCNBFallbackURL(settings.binaryUrl))} -o /usr/local/bin/frp-panel.new'`
-        : `sudo curl -fSL ${quote(settings.binaryUrl)} -o /usr/local/bin/frp-panel.new`,
+      download,
       "sudo chmod 755 /usr/local/bin/frp-panel.new",
       "sudo mv -f /usr/local/bin/frp-panel.new /usr/local/bin/frp-panel",
       `sudo /usr/local/bin/frp-panel install ${args}`,

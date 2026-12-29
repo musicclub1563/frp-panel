@@ -5,10 +5,13 @@ type Options struct {
 	// Version 目标版本，默认 latest（仅当 DownloadURL 为空时生效）
 	Version string
 
+	// DownloadSource 下载源：github（默认，GitHub 优先并自动回退 CNB）或 cnb
+	DownloadSource string
+
 	// DownloadURL 自定义下载地址（最高优先级）。若非空，则直接下载该 URL
 	DownloadURL string
 
-	// GithubProxy GitHub 代理前缀，例如 https://ghfast.top/（仅当 UseGithubProxy=true 且 DownloadURL 为空时生效）
+	// GithubProxy GitHub 代理前缀，例如 https://mirror.example.com/（仅当 UseGithubProxy=true 且 DownloadURL 为空时生效）
 	GithubProxy string
 
 	// UseGithubProxy 是否启用 GithubProxy
@@ -35,5 +38,3 @@ type Options struct {
 	// ServiceArgs 透传给 utils.ControlSystemService（参考 cmd/frpp/shared/cmd.go）
 	ServiceArgs []string
 }
-
-

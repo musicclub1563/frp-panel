@@ -36,6 +36,7 @@ func UpgradeFrpp(ctx *app.Context, req *pb.UpgradeAgentRequest) (*pb.CommonRespo
 
 	opts := bizupgrade.Options{
 		Version:        req.GetVersion(),
+		DownloadSource: req.GetDownloadSource(),
 		DownloadURL:    req.GetDownloadUrl(),
 		GithubProxy:    req.GetGithubProxy(),
 		UseGithubProxy: useGithubProxy,

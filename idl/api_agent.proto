@@ -90,6 +90,7 @@ message UpgradeAgentRequest {
   optional bool restart_service = 10;
   optional string workdir = 11;
   repeated string service_args = 12;
+  string download_source = 13;
 }
 
 message InstallAgentWorkerdRequest {

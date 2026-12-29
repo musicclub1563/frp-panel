@@ -173,7 +173,6 @@
       "description": "管理連線、服務與執行節點。",
       "action": "登入",
       "pending": "登入中…",
-      "noAccount": "還沒有帳戶？",
       "go": "前往登入"
     },
     "register": {
@@ -1301,8 +1300,9 @@
     "selectOnlineNodes": "請選擇 1–100 個已連線的線上節點。",
     "downloadSettings": "下載設定",
     "source": "下載來源",
-    "release": "GitHub 版本",
-    "directUrl": "指定下載網址",
+    "sourceGithub": "GitHub",
+    "sourceCnb": "CNB",
+    "directUrl": "自訂連結",
     "version": "版本",
     "downloadUrl": "下載網址",
     "useGithubProxy": "使用 GitHub 代理",
@@ -1366,6 +1366,8 @@
   },
   "agentAccess": {
     "installService": "安裝為服務",
+    "releaseSource": "下載源",
+    "releaseSourceHint": "預設 GitHub，GitHub 慢時自動切換 CNB；選擇 CNB 時直接走 CNB。",
     "releaseVersion": "發布版本",
     "releaseHint": "使用 latest 或版本標籤。開發版請填寫符合目前版本的下載位址。",
     "installHint": "Linux / macOS 需要 sudo；Windows 請在管理員 PowerShell 中執行。安裝目錄保存私密設定並啟動服務。",

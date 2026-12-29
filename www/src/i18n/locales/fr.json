@@ -173,7 +173,6 @@
       "description": "Gérez les connexions, les services et les nœuds d’exécution.",
       "action": "Se connecter",
       "pending": "Connexion…",
-      "noAccount": "Pas encore de compte ?",
       "go": "Aller à la connexion"
     },
     "register": {
@@ -1311,8 +1310,9 @@
     "selectOnlineNodes": "Sélectionnez 1–100 nœuds connectés et en ligne.",
     "downloadSettings": "Paramètres de téléchargement",
     "source": "Source du téléchargement",
-    "release": "Version GitHub",
-    "directUrl": "URL de téléchargement directe",
+    "sourceGithub": "GitHub",
+    "sourceCnb": "CNB",
+    "directUrl": "Lien personnalisé",
     "version": "Version",
     "downloadUrl": "URL de téléchargement",
     "useGithubProxy": "Utiliser un proxy GitHub",
@@ -1376,6 +1376,8 @@
   },
   "agentAccess": {
     "installService": "Installer comme service",
+    "releaseSource": "Source du téléchargement",
+    "releaseSourceHint": "GitHub par défaut, bascule automatiquement vers CNB si GitHub est lent. Choisissez CNB pour télécharger directement depuis CNB.",
     "releaseVersion": "Version publiée",
     "releaseHint": "Utilisez latest ou une étiquette de version. Pour une version de développement, indiquez une URL de téléchargement correspondant à la version actuelle.",
     "installHint": "Linux / macOS nécessite sudo ; exécutez les commandes Windows dans PowerShell en tant qu’administrateur. Le dossier d’installation conserve la configuration privée et démarre le service.",

@@ -85,8 +85,9 @@ sudo frp-panel upgrade \
 
 Flags for `upgrade`:
 
-- `-v`, `--version`: Target release tag (default `latest`; if pulling from GitHub Releases, verify the target tag ships the current unified `agent` build).
-- `--download-url`: Direct download URL (highest priority, bypasses GitHub proxy).
+- `-v`, `--version`: Target release tag (default `latest`).
+- `--download-source`: Release source, `github` (default; GitHub first with automatic CNB fallback when slow/failing) or `cnb`.
+- `--download-url`: Direct download URL (highest priority, bypasses download source and GitHub proxy).
 - `--use-github-proxy` / `--github-proxy`: Download via a GitHub proxy prefix.
 - `--http-proxy`: HTTP/HTTPS proxy (defaults to `HTTP_PROXY`).
 - `--bin`: Binary path to overwrite (defaults to the running executable).

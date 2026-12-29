@@ -16,12 +16,12 @@ One `frp-panel` executable contains both the console (`master`) and node daemon 
 
 ### 1. Download (or build) and verify subcommands
 
-Check [GitHub Releases](https://github.com/VaalaCat/frp-panel/releases) for the build matching your OS, architecture, and target release tag:
+Check [GitHub Releases](https://github.com/musicclub1563/frp-panel/releases) or [CNB Releases](https://cnb.cool/musicclub1563/frp-panel/-/releases) for the build matching your OS, architecture, and target release tag (default `latest`):
 
 ```bash
 # Example for Linux amd64 (use arm64 for ARM64, darwin for macOS)
 curl -fsSL -o frp-panel \
-  https://github.com/VaalaCat/frp-panel/releases/latest/download/frp-panel-linux-amd64
+  https://github.com/musicclub1563/frp-panel/releases/latest/download/frp-panel-linux-amd64
 chmod +x frp-panel
 sudo mv frp-panel /usr/local/bin/frp-panel
 

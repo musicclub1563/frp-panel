@@ -274,6 +274,7 @@ func NewUpgradeCmd(cfg conf.Config, defaultServiceName string) *cobra.Command {
 			cfg := commandConfig(cmd, cfg)
 
 			version, _ := cmd.Flags().GetString("version")
+			downloadSource, _ := cmd.Flags().GetString("download-source")
 			downloadURL, _ := cmd.Flags().GetString("download-url")
 			githubProxy, _ := cmd.Flags().GetString("github-proxy")
 			httpProxy, _ := cmd.Flags().GetString("http-proxy")
@@ -296,6 +297,7 @@ func NewUpgradeCmd(cfg conf.Config, defaultServiceName string) *cobra.Command {
 
 			opts := upgrade.Options{
 				Version:        version,
+				DownloadSource: downloadSource,
 				DownloadURL:    downloadURL,
 				GithubProxy:    githubProxy,
 				UseGithubProxy: useGithubProxy,
@@ -329,9 +331,10 @@ func NewUpgradeCmd(cfg conf.Config, defaultServiceName string) *cobra.Command {
 	}
 
 	upgradeCmd.Flags().StringP("version", "v", "latest", "target version, default latest")
+	upgradeCmd.Flags().String("download-source", "github", "release download source: github (with CNB fallback) or cnb")
 	upgradeCmd.Flags().String("download-url", "", "custom download url (highest priority), if set will ignore github-proxy")
 	upgradeCmd.Flags().Bool("use-github-proxy", true, "use github proxy when downloading release asset")
-	upgradeCmd.Flags().String("github-proxy", "", "github proxy prefix, e.g. https://ghfast.top/")
+	upgradeCmd.Flags().String("github-proxy", "", "github proxy prefix, e.g. https://mirror.example.com/")
 	upgradeCmd.Flags().String("http-proxy", "", "http/https proxy for download, default HTTP_PROXY")
 	upgradeCmd.Flags().String("bin", "", "binary path to overwrite, default current running binary")
 	upgradeCmd.Flags().Bool("no-backup", false, "do not create .bak backup before overwrite")

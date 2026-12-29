@@ -4,6 +4,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing v* tag to release"
+        required: true
+        type: string
 permissions:
   contents: write
 jobs:
@@ -11,16 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: latest
-      BUILD_VERSION: ${{ github.ref_name }}
+      BUILD_VERSION: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           package_json_file: www/package.json
-      - name: npm setup
+      - name: Setup Node
         uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -29,34 +35,16 @@ jobs:
         with:
           go-version: "1.27.x"
           cache-dependency-path: go.sum
-      - name: Install frontend dependencies
-        run: |
-          cd www
-          pnpm install --frozen-lockfile
-      - name: Install dependencies
-        run: |
-          go mod tidy
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
-          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
-      - name: Install Protoc
-        uses: arduino/setup-protoc@v3
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Compile server
+      - name: Build release binaries
         run: bash ./build.sh
-      - name: Tag Release
-        uses: "marvinpinto/action-automatic-releases@latest"
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          prerelease: false
-          automatic_release_tag: ${{ github.ref_name }}
-          files: |
-            dist/*
-      - name: Latest Release
-        uses: "marvinpinto/action-automatic-releases@latest"
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          prerelease: false
-          automatic_release_tag: latest
-          files: |
-            dist/*
+      - name: Publish tag and latest releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "frp-panel $TAG" --latest
+          gh release upload "$TAG" dist/* --clobber
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "latest" --notes "Latest frp-panel build" --latest=false
+          gh release upload latest dist/* --clobber

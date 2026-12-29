@@ -22,7 +22,7 @@ GIT_COMMIT="${BUILD_GIT_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown
 VERSION="${BUILD_VERSION:-$(git describe --tags --abbrev=0 2>/dev/null || echo dev)}"
 GIT_BRANCH="${BUILD_GIT_BRANCH:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)}"
 
-if [[ -n "$GITHUB_REF_NAME" ]]; then
+if [[ -z "${BUILD_VERSION:-}" && -n "${GITHUB_REF_NAME:-}" ]]; then
     VERSION="$GITHUB_REF_NAME"
 fi
 

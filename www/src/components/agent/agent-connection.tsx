@@ -19,6 +19,7 @@ import {
   buildAgentEnvFile,
   resolveAgentReleaseTag,
 } from "@/lib/agent-install"
+import type { AgentReleaseSource } from "@/lib/agent-install"
 import {
   $connectionPreferences,
   resolveConnectionPreferences,
@@ -63,12 +64,14 @@ export function AgentConnection({
   const [revealed, setRevealed] = useState(false)
   const [installService, setInstallService] = useState(false)
   const [releaseDraft, setReleaseDraft] = useState<string>()
+  const [releaseSource, setReleaseSource] =
+    useState<AgentReleaseSource>("github")
   const [transportDraft, setTransportDraft] = useState<"grpc" | "websocket">()
   const [rpcDrafts, setRPCDrafts] = useState<
     Partial<Record<"grpc" | "websocket", string>>
   >({})
   const platform = useQuery({ ...platformOptions, enabled: active })
-  const defaultReleaseTag = platform.data?.agentReleaseTag || "alpha"
+  const defaultReleaseTag = platform.data?.agentReleaseTag?.trim() || "latest"
   const localPreferences = useStore($connectionPreferences)
   const preference = resolveConnectionPreferences(platform.data)
   const apiUrl = draft.apiUrl ?? preference.apiUrl
@@ -92,7 +95,8 @@ export function AgentConnection({
       draft.system ?? "linux",
       draft.architecture ?? "amd64",
       resolveAgentReleaseTag(defaultReleaseTag, releaseDraft),
-      preference.githubProxyUrl
+      preference.githubProxyUrl,
+      releaseSource
     ),
     binaryPath: draft.system === "windows" ? ".\\frp-panel.exe" : "./frp-panel",
     tlsRPC: defaults.tlsRPC,
@@ -374,27 +378,63 @@ export function AgentConnection({
             </div>
           )}
           {settings.method === "binary" && (
-            <Field>
-              <FieldLabel className="text-ui" htmlFor="deploy-release">
-                {t("agentAccess.releaseVersion")}
-              </FieldLabel>
-              <Input
-                id="deploy-release"
-                value={releaseDraft ?? defaultReleaseTag}
-                onChange={(event) => {
-                  setReleaseDraft(event.target.value)
-                  setDraft((previous) => {
-                    const next = { ...previous }
-                    delete next.binaryUrl
-                    return next
-                  })
-                }}
-                placeholder={defaultReleaseTag}
-              />
-              <FieldDescription className="text-ui">
-                {t("agentAccess.releaseHint")}
-              </FieldDescription>
-            </Field>
+            <>
+              <Field>
+                <FieldLabel className="text-ui" htmlFor="deploy-release-source">
+                  {t("agentAccess.releaseSource")}
+                </FieldLabel>
+                <Select
+                  value={releaseSource}
+                  items={[
+                    { value: "github", label: "GitHub" },
+                    { value: "cnb", label: "CNB" },
+                  ]}
+                  onValueChange={(value) => {
+                    if (value !== "github" && value !== "cnb") return
+                    setReleaseSource(value)
+                    setDraft((previous) => {
+                      const next = { ...previous }
+                      delete next.binaryUrl
+                      return next
+                    })
+                  }}
+                >
+                  <SelectTrigger id="deploy-release-source">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="github">GitHub</SelectItem>
+                      <SelectItem value="cnb">CNB</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <FieldDescription className="text-ui">
+                  {t("agentAccess.releaseSourceHint")}
+                </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel className="text-ui" htmlFor="deploy-release">
+                  {t("agentAccess.releaseVersion")}
+                </FieldLabel>
+                <Input
+                  id="deploy-release"
+                  value={releaseDraft ?? defaultReleaseTag}
+                  onChange={(event) => {
+                    setReleaseDraft(event.target.value)
+                    setDraft((previous) => {
+                      const next = { ...previous }
+                      delete next.binaryUrl
+                      return next
+                    })
+                  }}
+                  placeholder={defaultReleaseTag}
+                />
+                <FieldDescription className="text-ui">
+                  {t("agentAccess.releaseHint")}
+                </FieldDescription>
+              </Field>
+            </>
           )}
           {renderTextField(
             settings.method === "run"

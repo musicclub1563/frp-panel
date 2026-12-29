@@ -173,7 +173,6 @@
       "description": "管理连接、服务与执行节点。",
       "action": "登录",
       "pending": "正在登录…",
-      "noAccount": "还没有账户？",
       "go": "前往登录"
     },
     "register": {
@@ -1301,8 +1300,9 @@
     "selectOnlineNodes": "请选择 1–100 个已连接的在线节点。",
     "downloadSettings": "下载设置",
     "source": "下载来源",
-    "release": "GitHub 版本",
-    "directUrl": "指定下载地址",
+    "sourceGithub": "GitHub",
+    "sourceCnb": "CNB",
+    "directUrl": "自定义链接",
     "version": "版本",
     "downloadUrl": "下载地址",
     "useGithubProxy": "使用 GitHub 代理",
@@ -1366,6 +1366,8 @@
   },
   "agentAccess": {
     "installService": "安装为服务",
+    "releaseSource": "下载源",
+    "releaseSourceHint": "默认 GitHub，GitHub 慢时自动切 CNB；选择 CNB 时直接走 CNB。",
     "releaseVersion": "发布版本",
     "releaseHint": "使用 latest 或版本标签。开发版请填写匹配当前版本的下载地址。",
     "installHint": "Linux / macOS 需要 sudo；Windows 请在管理员 PowerShell 中执行。安装目录保存私密配置并启动服务。",

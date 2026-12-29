@@ -180,7 +180,7 @@ func DownloadFile(ctx context.Context, url string, proxyUrl string) (string, err
 			if err != nil {
 				return err
 			}
-			if resp != nil && resp.StatusCode >= 500 {
+			if resp != nil && (resp.StatusCode < 200 || resp.StatusCode >= 300) {
 				return fmt.Errorf("server error: %d", resp.StatusCode)
 			}
 			return nil
@@ -194,7 +194,7 @@ func DownloadFile(ctx context.Context, url string, proxyUrl string) (string, err
 		if err != nil {
 			return err
 		}
-		if resp != nil && resp.StatusCode >= 500 {
+		if resp != nil && (resp.StatusCode < 200 || resp.StatusCode >= 300) {
 			return fmt.Errorf("server error: %d", resp.StatusCode)
 		}
 

@@ -111,10 +111,10 @@ function AgentUpgradeForm({
   const [targets, setTargets] = useState<string[]>(
     allowSelection ? [] : agents.map((agent) => agent.agentId)
   )
-  const [source, setSource] = useState("release")
+  const [source, setSource] = useState<"github" | "cnb" | "url">("github")
   const [version, setVersion] = useState("latest")
   const [downloadUrl, setDownloadUrl] = useState("")
-  const [useGithubProxy, setUseGithubProxy] = useState(true)
+  const [useGithubProxy, setUseGithubProxy] = useState(false)
   const [githubProxyDraft, setGithubProxy] = useState<string>()
   const githubProxy = githubProxyDraft ?? defaultGithubProxy ?? proxyDefault
   const [httpProxy, setHttpProxy] = useState("")
@@ -220,7 +220,7 @@ function AgentUpgradeForm({
       ["downloadUrl", source === "url" ? downloadUrl.trim() : ""],
       [
         "githubProxy",
-        source === "release" && useGithubProxy ? githubProxy.trim() : "",
+        source === "github" && useGithubProxy ? githubProxy.trim() : "",
       ],
       ["httpProxy", httpProxy.trim()],
     ]) {
@@ -239,11 +239,12 @@ function AgentUpgradeForm({
       targetAgents,
       request: UpgradeAgentRequest.create({
         agentIds: [...new Set(targets)],
-        version: source === "release" ? version.trim() || "latest" : undefined,
+        version: source !== "url" ? version.trim() || "latest" : undefined,
+        downloadSource: source === "url" ? undefined : source,
         downloadUrl: source === "url" ? downloadUrl.trim() : undefined,
-        useGithubProxy: source === "release" && useGithubProxy,
+        useGithubProxy: source === "github" && useGithubProxy,
         githubProxy:
-          source === "release" && useGithubProxy
+          source === "github" && useGithubProxy
             ? githubProxy.trim() || undefined
             : undefined,
         httpProxy: httpProxy.trim() || undefined,
@@ -380,10 +381,16 @@ function AgentUpgradeForm({
             </FieldLabel>
             <Select
               value={source}
-              onValueChange={(value) => setSource(value ?? "release")}
+              onValueChange={(value) => {
+                if (value === "github" || value === "cnb" || value === "url") {
+                  setSource(value)
+                  setInvalid({})
+                }
+              }}
               disabled={locked}
               items={[
-                { value: "release", label: t("agentUpgrade.release") },
+                { value: "github", label: t("agentUpgrade.sourceGithub") },
+                { value: "cnb", label: t("agentUpgrade.sourceCnb") },
                 { value: "url", label: t("agentUpgrade.directUrl") },
               ]}
             >
@@ -392,8 +399,11 @@ function AgentUpgradeForm({
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="release">
-                    {t("agentUpgrade.release")}
+                  <SelectItem value="github">
+                    {t("agentUpgrade.sourceGithub")}
+                  </SelectItem>
+                  <SelectItem value="cnb">
+                    {t("agentUpgrade.sourceCnb")}
                   </SelectItem>
                   <SelectItem value="url">
                     {t("agentUpgrade.directUrl")}
@@ -402,7 +412,7 @@ function AgentUpgradeForm({
               </SelectContent>
             </Select>
           </Field>
-          {source === "release"
+          {source !== "url"
             ? textField("version", version, setVersion, "latest")
             : textField(
                 "downloadUrl",
@@ -410,7 +420,7 @@ function AgentUpgradeForm({
                 setDownloadUrl,
                 "https://example.com/frpp"
               )}
-          {source === "release" && (
+          {source === "github" && (
             <>
               <Field orientation="horizontal" data-disabled={locked}>
                 <Checkbox

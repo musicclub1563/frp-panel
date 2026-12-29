@@ -85,8 +85,9 @@ sudo frp-panel upgrade \
 
 完整可用参数：
 
-- `-v`, `--version`：目标版本标签，默认 `latest`（如果使用 GitHub Release 下载，请先核实目标 tag 确实对应包含 `agent` 子命令的当前版本）。
-- `--download-url`：直接指定完整下载地址（最高优先级，忽略 GitHub 代理）。
+- `-v`, `--version`：目标版本标签，默认 `latest`。
+- `--download-source`：下载源，`github`（默认，GitHub 优先，慢或失败时自动切 CNB）或 `cnb`。
+- `--download-url`：直接指定完整下载地址（最高优先级，忽略下载源与 GitHub 代理）。
 - `--use-github-proxy` / `--github-proxy`：是否通过 GitHub 代理前缀加速下载。
 - `--http-proxy`：下载用 HTTP/HTTPS 代理，默认读取 `HTTP_PROXY`。
 - `--bin`：目标替换的可执行文件路径，默认当前正在运行的程序。

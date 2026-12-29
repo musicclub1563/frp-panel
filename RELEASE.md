@@ -4,39 +4,40 @@
 - GitHub: https://github.com/musicclub1563/frp-panel
 - CNB: https://cnb.cool/musicclub1563/frp-panel
 
-版本号：`v1.0.x`，每次发版最后一位 +1，满 10 进 1（v1.0.9 -> v1.1.0）。
-默认下载/更新永远走最新 Release（latest），不固定版本。
+## 版本号
+
+统一 `v1.0.x`，每次发版最后一位 +1，满 10 进位（`v1.0.9 -> v1.1.0`）。
+用仓库内脚本计算下一个版本号，不依赖仓库外文件：
+
+```bash
+scripts/next-version.sh        # 例如 v1.0.1 -> v1.0.2
+```
 
 ## 发版步骤
 
-1. 改代码，本地验证（go vet / 前端 build）。
-2. 提交并打 tag（版本号见 `~/workspace/frpp-build/VERSION`，发完递增写回）：
+1. 改代码并本地验证（`go test` / 前端 build）。
+2. 提交代码并打 tag：
    ```bash
-   git commit -am "feat: ... (v1.0.x)"
-   git tag v1.0.x
+   NEXT_VERSION=$(scripts/next-version.sh)
+   git tag "$NEXT_VERSION"
    ```
-3. 推 GitHub（main + tag）：
+3. 同时推 GitHub 和 CNB 的 `main` 与 tag：
    ```bash
-   git push fork main v1.0.x
+   git push origin main "$NEXT_VERSION"
+   git push cnb main "$NEXT_VERSION"   # 首次需先添加 cnb remote
    ```
-   GitHub Actions（`.github/workflows/tag.workflow.yml`）自动构建并发布
-   该 tag 和 latest 两个 Release（dist/* 附件）。
-4. 同步 CNB：在 CNB 云原生开发终端执行
-   ```bash
-   git clone https://github.com/musicclub1563/frp-panel.git /tmp/frp-panel
-   cd /tmp/frp-panel && git push --mirror https://cnb.cool/musicclub1563/frp-panel
-   ```
-   CNB 流水线（`.cnb.yml`）在 tag_push 时构建 linux amd64/arm64，
-   上传附件到该 tag 和 latest 两个 Release。
-5. 验证两个下载地址可达：
+4. 两边流水线自动构建并双发 Release：
+   - GitHub Actions（`.github/workflows/tag.workflow.yml`）：构建全平台二进制，发布 `$NEXT_VERSION` 和 `latest` 两个 Release。
+   - CNB 流水线（`.cnb.yml`）：构建全平台二进制，创建/更新 `$NEXT_VERSION` 和 `latest` 两个 Release 并上传附件。
+   - 构建失败时直接查看对应流水线日志，修复配置后重发。
+5. 验证下载地址：
    - https://github.com/musicclub1563/frp-panel/releases/latest/download/frp-panel-linux-amd64
    - https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-amd64
-6. 面板下发更新：节点列表 -> 升级，版本填 latest（默认）。
-   Agent 先从 GitHub（gh-proxy 镜像）下载，90 秒未下完自动切 CNB。
-   安装命令同样：curl 速度低于 100KB/s 持续 15 秒自动切 CNB。
 
-## 注意
+## 下载与更新策略
 
-- CNB 的 latest 是固定标签 Release，每次发版覆盖附件；不要手动删。
-- 二进制约 89MB，国内下载优先 CNB；GitHub 走 gh-proxy.com 镜像。
-- 上游：VaalaCat/frp-panel（AGPLv3），remote 名 origin；自有仓库 remote 名 fork。
+- 默认版本 `latest`，不固定版本；用户可在升级弹窗/安装命令中选择 GitHub、CNB 或自定义链接。
+- 默认走 GitHub（海外主控/节点直接下载）；GitHub 太慢（90 秒未下完）或失败时自动切 CNB，国内节点无需手动改源。
+- 显式选择 CNB 时只走 CNB，不再尝试 GitHub。
+- GitHub 代理仅作为可选配置，默认不启用 `ghfast.top`。
+- 节点更新由面板下发指令，Agent 自己下载并替换，不需要手动往目标机器上传文件。

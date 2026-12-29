@@ -1,13 +1,14 @@
 #!/usr/bin/env /bin/bash
+set -e
 
 OS=$(uname -s)
 ARCH=$(uname -m)
 
 # --- Argument Parsing ---
 custom_proxy=""
+download_source="github"
 frp_panel_args=() # Use an array to hold arguments for frp-panel
-# 此脚本只安装 v1；latest 发布 v2 后不能再用，默认固定为最后一个 v1 版本
-version="v0.1.37"
+version="latest"
 
 # Parse arguments
 while [[ "$#" -gt 0 ]]; do
@@ -20,6 +21,15 @@ while [[ "$#" -gt 0 ]]; do
             custom_proxy="$2"
             echo "使用自定义的 GitHub 镜像: $custom_proxy"
             shift 2 # shift past argument name and value
+            ;;
+        --source)
+            if [ "$2" != "github" ] && [ "$2" != "cnb" ]; then
+                echo "Error: --source must be github or cnb."
+                exit 1
+            fi
+            download_source="$2"
+            echo "使用下载源: $download_source"
+            shift 2
             ;;
         --version)
             version="$2"
@@ -35,57 +45,24 @@ while [[ "$#" -gt 0 ]]; do
 done
 # --- End Argument Parsing ---
 
-
-# --- Network Check and Prefix Setting ---
-prefix=""
-if ping -c 1 -W 1 google.com > /dev/null 2>&1; then
-    echo "检测到您的网络可以连接到 Google，不使用镜像下载"
-else
-    if [ -n "$custom_proxy" ]; then
-        prefix="$custom_proxy"
-        echo "检测到您的网络无法连接到 Google，使用用户提供的镜像下载: $prefix"
-    else
-        prefix="https://ghfast.top/"
-        echo "检测到您的网络无法连接到 Google，使用默认镜像下载: $prefix"
-    fi
-fi
-# --- End Network Check and Prefix Setting ---
-
-
-current_dir=$(pwd)
-temp_dir=$(mktemp -d)
-echo "下载临时文件夹创建在: $temp_dir"
-cd "$temp_dir"
-
 case "$OS" in
     Linux)
         case "$ARCH" in
-            x86_64)
-                wget -O frp-panel "${prefix}https://github.com/VaalaCat/frp-panel/releases/download/${version}/frp-panel-linux-amd64"
-                ;;
-            aarch64)
-                wget -O frp-panel "${prefix}https://github.com/VaalaCat/frp-panel/releases/download/${version}/frp-panel-linux-arm64"
-                ;;
-            armv7l)
-                wget -O frp-panel "${prefix}https://github.com/VaalaCat/frp-panel/releases/download/${version}/frp-panel-linux-armv7l"
-                ;;
-            armv6l)
-                wget -O frp-panel "${prefix}https://github.com/VaalaCat/frp-panel/releases/download/${version}/frp-panel-linux-armv6l"
-                ;;
+            x86_64) asset="frp-panel-linux-amd64" ;;
+            aarch64) asset="frp-panel-linux-arm64" ;;
+            armv7l) asset="frp-panel-linux-armv7l" ;;
+            armv6l) asset="frp-panel-linux-armv6l" ;;
+            riscv64) asset="frp-panel-linux-riscv64" ;;
             *)
-                 echo "Unsupported Linux architecture: $ARCH"
-                 exit 1
-                 ;;
+                echo "Unsupported Linux architecture: $ARCH"
+                exit 1
+                ;;
         esac
         ;;
     Darwin)
         case "$ARCH" in
-            x86_64)
-                wget -O frp-panel "${prefix}https://github.com/VaalaCat/frp-panel/releases/download/${version}/frp-panel-darwin-amd64"
-                ;;
-            arm64)
-                wget -O frp-panel "${prefix}https://github.com/VaalaCat/frp-panel/releases/download/${version}/frp-panel-darwin-arm64"
-                ;;
+            x86_64) asset="frp-panel-darwin-amd64" ;;
+            arm64) asset="frp-panel-darwin-arm64" ;;
             *)
                 echo "Unsupported Darwin architecture: $ARCH"
                 exit 1
@@ -97,6 +74,57 @@ case "$OS" in
         exit 1
         ;;
 esac
+
+github_url() {
+    if [ "$version" = "latest" ]; then
+        echo "https://github.com/musicclub1563/frp-panel/releases/latest/download/${asset}"
+    else
+        echo "https://github.com/musicclub1563/frp-panel/releases/download/${version}/${asset}"
+    fi
+}
+
+cnb_url() {
+    echo "https://cnb.cool/musicclub1563/frp-panel/-/releases/download/${version}/${asset}"
+}
+
+download_file() {
+    local url="$1"
+    local out="$2"
+    rm -f "$out"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fSL --connect-timeout 15 --speed-limit 102400 --speed-time 15 -o "$out" "$url"
+    else
+        wget -O "$out" "$url"
+    fi
+}
+
+current_dir=$(pwd)
+temp_dir=$(mktemp -d)
+echo "下载临时文件夹创建在: $temp_dir"
+cd "$temp_dir"
+
+github_download_url="$(github_url)"
+if [ -n "$custom_proxy" ]; then
+    github_download_url="${custom_proxy%/}/${github_download_url}"
+fi
+cnb_download_url="$(cnb_url)"
+
+if [ "$download_source" = "cnb" ]; then
+    echo "从 CNB 下载: $cnb_download_url"
+    if ! download_file "$cnb_download_url" frp-panel; then
+        echo "Error: Download failed from CNB."
+        exit 1
+    fi
+else
+    echo "从 GitHub 下载: $github_download_url"
+    if ! download_file "$github_download_url" frp-panel; then
+        echo "GitHub 下载失败或过慢，自动切换 CNB: $cnb_download_url"
+        if ! download_file "$cnb_download_url" frp-panel; then
+            echo "Error: Download failed from GitHub and CNB."
+            exit 1
+        fi
+    fi
+fi
 
 if [ ! -f frp-panel ]; then
     echo "Error: Download failed. frp-panel executable not found."

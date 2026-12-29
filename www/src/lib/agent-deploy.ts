@@ -169,6 +169,16 @@ export function agentConnectionArgs(
   ]
 }
 
+// 从 GitHub Release 地址推导 CNB 兜底地址（GitHub 下载太慢或失败时自动切换）。
+export function agentCNBFallbackURL(binaryUrl: string) {
+  const match = binaryUrl.match(
+    /github\.com\/musicclub1563\/frp-panel\/releases\/(?:latest\/download|download\/([^/]+))\/([^/?#]+)/
+  )
+  if (!match) return ""
+  const version = match[1] || "latest"
+  return `https://cnb.cool/musicclub1563/frp-panel/-/releases/download/${version}/${match[2]}`
+}
+
 // getAgentDeployIssues 校验地址及启动所需的镜像或二进制文件。
 function getAgentDeployIssues(
   settings: AgentDeploySettings,
@@ -261,10 +271,17 @@ export function buildAgentDeployCommand({
         : (powerShell ? ".\\" : "./") + filename
     const execution = `${powerShell ? "& " : ""}${quote(executable)} ${args}`
     if (settings.method === "run") return execution
+    const fallback = agentCNBFallbackURL(settings.binaryUrl)
     if (powerShell) {
-      return `Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile ${quote(filename)} -ErrorAction Stop\n${execution}`
+      const download = fallback
+        ? `try { Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile ${quote(filename)} -TimeoutSec 90 -ErrorAction Stop } catch { Invoke-WebRequest -Uri ${quote(fallback)} -OutFile ${quote(filename)} -ErrorAction Stop }`
+        : `Invoke-WebRequest -Uri ${quote(settings.binaryUrl)} -OutFile ${quote(filename)} -ErrorAction Stop`
+      return `${download}\n${execution}`
     }
-    return `curl --fail --location --output ${quote(filename)} ${quote(settings.binaryUrl)} && \\\nchmod +x ${quote(filename)} && \\\n${execution}`
+    const download = fallback
+      ? `(curl --fail --location --speed-limit 102400 --speed-time 15 --output ${quote(filename)} ${quote(settings.binaryUrl)} || curl --fail --location --output ${quote(filename)} ${quote(fallback)})`
+      : `curl --fail --location --output ${quote(filename)} ${quote(settings.binaryUrl)}`
+    return `${download} && \\\nchmod +x ${quote(filename)} && \\\n${execution}`
   }
   // 3. 分别填入明文和遮罩。
   return {

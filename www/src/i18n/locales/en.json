@@ -173,7 +173,6 @@
       "description": "Manage connections, services and execution nodes.",
       "action": "Sign in",
       "pending": "Signing in…",
-      "noAccount": "No account yet?",
       "go": "Go to sign in"
     },
     "register": {
@@ -1306,8 +1305,9 @@
     "selectOnlineNodes": "Select 1–100 connected online nodes.",
     "downloadSettings": "Download settings",
     "source": "Download source",
-    "release": "GitHub release",
-    "directUrl": "Direct download URL",
+    "sourceGithub": "GitHub",
+    "sourceCnb": "CNB",
+    "directUrl": "Custom URL",
     "version": "Version",
     "downloadUrl": "Download URL",
     "useGithubProxy": "Use GitHub proxy",
@@ -1371,6 +1371,8 @@
   },
   "agentAccess": {
     "installService": "Install as a service",
+    "releaseSource": "Download source",
+    "releaseSourceHint": "GitHub by default, falling back to CNB when GitHub is slow. Choose CNB to download from CNB directly.",
     "releaseVersion": "Release version",
     "releaseHint": "Use latest or a release tag. For development builds, enter a download URL that matches the current version.",
     "installHint": "Linux / macOS requires sudo; run Windows commands in administrator PowerShell. The installation directory stores private configuration and starts the service.",

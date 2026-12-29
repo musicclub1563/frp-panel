@@ -143,7 +143,7 @@ export function SystemSettings({ userId }: { userId: string }) {
               <Input
                 id="agent-release-tag"
                 value={releaseTag}
-                placeholder={config.data?.defaultAgentReleaseTag || "alpha"}
+                placeholder={config.data?.defaultAgentReleaseTag || "latest"}
                 disabled={disabled}
                 aria-describedby="agent-release-tag-description"
                 onChange={(event) => changeTag(event.target.value)}
@@ -152,7 +152,7 @@ export function SystemSettings({ userId }: { userId: string }) {
                 {t("systemSettings.releaseTagHint")}
               </FieldDescription>
               <div className="flex flex-wrap gap-2">
-                {["", "alpha", "latest"].map((tag) => (
+                {["", "latest"].map((tag) => (
                   <Button
                     key={tag}
                     type="button"

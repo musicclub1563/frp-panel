@@ -3,12 +3,24 @@ package utils
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestDownloadFileRejectsNonSuccessStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+	_, err := DownloadFile(context.Background(), server.URL, "")
+	require.Error(t, err)
+}
 
 func TestExtractGZToStagesInDestination(t *testing.T) {
 	root := t.TempDir()

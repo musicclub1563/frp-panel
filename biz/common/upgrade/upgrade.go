@@ -73,15 +73,17 @@ func StartWithResult(ctx context.Context, opt Options) (StartResult, error) {
 
 	logger.Logger(ctx).Infof("upgrade: executable=%s, target=%s, restart_service=%v, service_name=%s",
 		realExe, opt.TargetPath, opt.RestartService, strings.TrimSpace(opt.ServiceName))
-	// 依次尝试下载源：GitHub 太慢（90 秒未下完）自动切 CNB 兜底。
+	// 默认 GitHub 优先，GitHub 太慢（90 秒未下完）或失败时自动切 CNB 兜底；
+	// 显式选择 CNB 时 buildDownloadURLs 只返回 CNB 地址。
+	const fallbackAttemptTimeout = 90 * time.Second
 	var tmpPath string
 	var downloadErr error
 	for i, downloadURL := range downloadURLs {
-		logger.Logger(ctx).Infof("upgrade: downloading version [%s], url: %s", opt.Version, downloadURL)
+		logger.Logger(ctx).Infof("upgrade: downloading version [%s] from %s", opt.Version, downloadURL)
 		attemptCtx := ctx
 		var cancel context.CancelFunc
 		if i < len(downloadURLs)-1 {
-			attemptCtx, cancel = context.WithTimeout(ctx, 90*time.Second)
+			attemptCtx, cancel = context.WithTimeout(ctx, fallbackAttemptTimeout)
 		}
 		tmpPath, downloadErr = utils.DownloadFile(attemptCtx, downloadURL, strings.TrimSpace(opt.HTTPProxy))
 		if cancel != nil {

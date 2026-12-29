@@ -21,6 +21,7 @@ import {
   buildAgentInstallCommand,
   buildAgentEnvFile,
   agentReleaseURL,
+  agentCNBFallbackURL,
   resolveAgentReleaseTag,
 } from "./agent-install"
 import type { AgentDeploySettings } from "./agent-deploy"
@@ -470,6 +471,8 @@ require('fs').appendFileSync(process.env.CAPTURE,JSON.stringify(process.argv.sli
           ...process.env,
           PATH: dir + delimiter + process.env.PATH,
           CAPTURE: capture,
+          // Windows Git Bash 会把 /usr/local/bin 参数改写成 Windows 路径，测试需要保留 POSIX 路径。
+          MSYS2_ARG_CONV_EXCL: "/usr/local/bin",
         },
       })
       const calls = readFileSync(capture, "utf8")
@@ -600,6 +603,26 @@ test("release downloads and environment export use current Agent identity", () =
     agentReleaseURL("linux", "amd64", "latest", "https://mirror.example.com/"),
     "https://mirror.example.com/https://github.com/musicclub1563/frp-panel/releases/latest/download/frp-panel-linux-amd64"
   )
+  assert.equal(
+    agentReleaseURL("linux", "amd64", "latest", "", "cnb"),
+    "https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-amd64"
+  )
+  assert.equal(
+    agentReleaseURL("windows", "arm64", "v1.0.2", "https://mirror.example.com/", "cnb"),
+    "https://cnb.cool/musicclub1563/frp-panel/-/releases/download/v1.0.2/frp-panel-windows-arm64.exe"
+  )
+  assert.equal(
+    agentCNBFallbackURL(
+      "https://github.com/musicclub1563/frp-panel/releases/latest/download/frp-panel-linux-amd64"
+    ),
+    "https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-amd64"
+  )
+  assert.equal(
+    agentCNBFallbackURL(
+      "https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-amd64"
+    ),
+    ""
+  )
   const env = buildAgentEnvFile({
     agentId: "node-a",
     secret: 'a"$b\\c',
@@ -612,6 +635,43 @@ test("release downloads and environment export use current Agent identity", () =
     /AGENT_RPC_URL="wss:\/\/panel.example.com\/panel\/api\/v2\/wsgrpc"/
   )
   assert.ok(!env.includes("CLIENT_ID"))
+})
+
+test("release downloads fall back to CNB only for GitHub release URLs", () => {
+  const github = buildAgentDeployCommand({
+    agentId: "node-a",
+    secret: "secret",
+    settings: {
+      ...settings,
+      binaryUrl: agentReleaseURL("linux", "amd64", "latest"),
+    },
+  })
+  assert.equal(github.kind, "ready")
+  if (github.kind === "ready") {
+    assert.ok(github.command.includes("--speed-limit 102400"))
+    assert.ok(
+      github.command.includes(
+        "https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-amd64"
+      )
+    )
+  }
+  const cnb = buildAgentDeployCommand({
+    agentId: "node-a",
+    secret: "secret",
+    settings: {
+      ...settings,
+      binaryUrl: agentReleaseURL("linux", "amd64", "latest", "", "cnb"),
+    },
+  })
+  assert.equal(cnb.kind, "ready")
+  if (cnb.kind === "ready") {
+    assert.ok(!cnb.command.includes("--speed-limit"))
+    assert.ok(
+      cnb.command.includes(
+        "https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-amd64"
+      )
+    )
+  }
 })
 
 test("same-origin WSS service installation uses only identity and API flags", () => {

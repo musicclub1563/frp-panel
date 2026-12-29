@@ -263,6 +263,10 @@ export interface UpgradeAgentRequest {
      * @generated from protobuf field: repeated string service_args = 12
      */
     serviceArgs: string[];
+    /**
+     * @generated from protobuf field: string download_source = 13
+     */
+    downloadSource: string;
 }
 /**
  * @generated from protobuf message api_agent.InstallAgentWorkerdRequest
@@ -1161,13 +1165,15 @@ class UpgradeAgentRequest$Type extends MessageType<UpgradeAgentRequest> {
             { no: 9, name: "service_name", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
             { no: 10, name: "restart_service", kind: "scalar", opt: true, T: 8 /*ScalarType.BOOL*/ },
             { no: 11, name: "workdir", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
-            { no: 12, name: "service_args", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+            { no: 12, name: "service_args", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 13, name: "download_source", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<UpgradeAgentRequest>): UpgradeAgentRequest {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.agentIds = [];
         message.serviceArgs = [];
+        message.downloadSource = "";
         if (value !== undefined)
             reflectionMergePartial<UpgradeAgentRequest>(this, message, value);
         return message;
@@ -1212,6 +1218,9 @@ class UpgradeAgentRequest$Type extends MessageType<UpgradeAgentRequest> {
                     break;
                 case /* repeated string service_args */ 12:
                     message.serviceArgs.push(reader.string());
+                    break;
+                case /* string download_source */ 13:
+                    message.downloadSource = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1261,6 +1270,9 @@ class UpgradeAgentRequest$Type extends MessageType<UpgradeAgentRequest> {
         /* repeated string service_args = 12; */
         for (let i = 0; i < message.serviceArgs.length; i++)
             writer.tag(12, WireType.LengthDelimited).string(message.serviceArgs[i]);
+        /* string download_source = 13; */
+        if (message.downloadSource !== "")
+            writer.tag(13, WireType.LengthDelimited).string(message.downloadSource);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

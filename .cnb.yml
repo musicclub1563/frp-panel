@@ -1,37 +1,46 @@
 # frp-panel CNB 发布流水线（musicclub1563/frp-panel）
-# 推 v* tag 时：建 Release -> 构建 linux amd64/arm64 -> 上传附件到该 tag 和 latest 两个 Release。
+# 推 v* tag 时：创建/更新 tag Release 和 latest Release -> 构建全平台二进制 -> 上传到两个 Release。
 # 下载地址：
 #   https://cnb.cool/musicclub1563/frp-panel/-/releases/download/<版本>/frp-panel-linux-<arch>
 #   https://cnb.cool/musicclub1563/frp-panel/-/releases/download/latest/frp-panel-linux-<arch>
 "v*":
   tag_push:
     - stages:
-        - name: create release
+        - name: create tag release
           type: git:release
           options:
             title: $CNB_BRANCH
             description: frp-panel $CNB_BRANCH
-        # latest Release 已手动创建并长期保留，流水线只往里覆盖附件
+            latest: true
+        # git:release 默认会删除同名旧 Release 后重建，latest 每次发版自动维护，不依赖手动预建。
+        - name: create latest release
+          type: git:release
+          options:
+            tag: latest
+            title: latest
+            description: Latest frp-panel build
+            latest: false
         - name: build
           image: node:24
           script: |
             set -e
-            curl -fsSL https://golang.google.cn/dl/go1.27.0.linux-amd64.tar.gz -o /tmp/go.tgz && tar -C /usr/local -xzf /tmp/go.tgz && export PATH=/usr/local/go/bin:$PATH && go version
-            corepack enable && corepack prepare pnpm@latest --activate
+            curl -fsSL https://golang.google.cn/dl/go1.27.0.linux-amd64.tar.gz -o /tmp/go.tgz
+            tar -C /usr/local -xzf /tmp/go.tgz
+            export PATH=/usr/local/go/bin:$PATH
+            go version
+            corepack enable
+            corepack prepare pnpm@11.10.0 --activate
             export BUILD_VERSION=$CNB_BRANCH RELEASE_TAG=latest
-            bash ./build.sh --platform linux --bintype full --arch amd64
-            bash ./build.sh --platform linux --bintype full --arch arm64 --skip-frontend
+            bash ./build.sh
             ls -lh dist/
         - name: upload assets to tag release
           image: cnbcool/attachments:latest
           settings:
             attachments:
-              - "./dist/frp-panel-linux-amd64"
-              - "./dist/frp-panel-linux-arm64"
+              - "./dist/*"
         - name: upload assets to latest release
           image: cnbcool/attachments:latest
           settings:
             tag: latest
             attachments:
-              - "./dist/frp-panel-linux-amd64"
-              - "./dist/frp-panel-linux-arm64"
+              - "./dist/*"

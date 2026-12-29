@@ -760,6 +760,7 @@ type UpgradeAgentRequest struct {
 	RestartService *bool                  `protobuf:"varint,10,opt,name=restart_service,json=restartService,proto3,oneof" json:"restart_service,omitempty"`
 	Workdir        *string                `protobuf:"bytes,11,opt,name=workdir,proto3,oneof" json:"workdir,omitempty"`
 	ServiceArgs    []string               `protobuf:"bytes,12,rep,name=service_args,json=serviceArgs,proto3" json:"service_args,omitempty"`
+	DownloadSource string                 `protobuf:"bytes,13,opt,name=download_source,json=downloadSource,proto3" json:"download_source,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -876,6 +877,13 @@ func (x *UpgradeAgentRequest) GetServiceArgs() []string {
 		return x.ServiceArgs
 	}
 	return nil
+}
+
+func (x *UpgradeAgentRequest) GetDownloadSource() string {
+	if x != nil {
+		return x.DownloadSource
+	}
+	return ""
 }
 
 type InstallAgentWorkerdRequest struct {
@@ -1324,121 +1332,7 @@ func (x *DeleteAgentResponse) GetStatus() *Status {
 
 var File_api_agent_proto protoreflect.FileDescriptor
 
-const file_api_agent_proto_rawDesc = "" +
-	"\n" +
-	"\x0fapi_agent.proto\x12\tapi_agent\x1a\fcommon.proto\x1a\x11types_agent.proto\"j\n" +
-	"\x12CreateAgentRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
-	"\tephemeral\x18\x02 \x01(\bR\tephemeral\x12\"\n" +
-	"\rreuse_by_name\x18\x03 \x01(\bR\vreuseByName\"\x83\x01\n" +
-	"\x13CreateAgentResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n" +
-	"\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\x12\x16\n" +
-	"\x06secret\x18\x03 \x01(\tR\x06secret\",\n" +
-	"\x0fGetAgentRequest\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\tR\aagentId\"\x80\x01\n" +
-	"\x10GetAgentResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n" +
-	"\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\x12\x16\n" +
-	"\x06secret\x18\x03 \x01(\tR\x06secret\"|\n" +
-	"\x17GetAgentMetricsResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x129\n" +
-	"\asamples\x18\x02 \x03(\v2\x1f.types_agent.AgentMetricsSampleR\asamples\"\xb9\x01\n" +
-	"\x11ListAgentsRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x18\n" +
-	"\akeyword\x18\x03 \x01(\tR\akeyword\x12%\n" +
-	"\x0einclude_hidden\x18\x04 \x01(\bR\rincludeHidden\x12)\n" +
-	"\x04sort\x18\x05 \x01(\v2\x10.common.ListSortH\x00R\x04sort\x88\x01\x01B\a\n" +
-	"\x05_sort\"\x82\x01\n" +
-	"\x12ListAgentsResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\x12.\n" +
-	"\x06agents\x18\x03 \x03(\v2\x16.types_agent.AgentInfoR\x06agents\"H\n" +
-	"\x13GetAgentCertRequest\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x16\n" +
-	"\x06secret\x18\x02 \x01(\tR\x06secret\"R\n" +
-	"\x14GetAgentCertResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12\x12\n" +
-	"\x04cert\x18\x02 \x01(\fR\x04cert\"Y\n" +
-	"\x11StartAgentRequest\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12)\n" +
-	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"j\n" +
-	"\x12StartAgentResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n" +
-	"\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\"X\n" +
-	"\x10StopAgentRequest\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12)\n" +
-	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"i\n" +
-	"\x11StopAgentResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n" +
-	"\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\"\xed\x04\n" +
-	"\x13UpgradeAgentRequest\x12\x1b\n" +
-	"\tagent_ids\x18\x01 \x03(\tR\bagentIds\x12\x1d\n" +
-	"\aversion\x18\x02 \x01(\tH\x00R\aversion\x88\x01\x01\x12&\n" +
-	"\fdownload_url\x18\x03 \x01(\tH\x01R\vdownloadUrl\x88\x01\x01\x12&\n" +
-	"\fgithub_proxy\x18\x04 \x01(\tH\x02R\vgithubProxy\x88\x01\x01\x12-\n" +
-	"\x10use_github_proxy\x18\x05 \x01(\bH\x03R\x0euseGithubProxy\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"http_proxy\x18\x06 \x01(\tH\x04R\thttpProxy\x88\x01\x01\x12$\n" +
-	"\vtarget_path\x18\a \x01(\tH\x05R\n" +
-	"targetPath\x88\x01\x01\x12\x1b\n" +
-	"\x06backup\x18\b \x01(\bH\x06R\x06backup\x88\x01\x01\x12&\n" +
-	"\fservice_name\x18\t \x01(\tH\aR\vserviceName\x88\x01\x01\x12,\n" +
-	"\x0frestart_service\x18\n" +
-	" \x01(\bH\bR\x0erestartService\x88\x01\x01\x12\x1d\n" +
-	"\aworkdir\x18\v \x01(\tH\tR\aworkdir\x88\x01\x01\x12!\n" +
-	"\fservice_args\x18\f \x03(\tR\vserviceArgsB\n" +
-	"\n" +
-	"\b_versionB\x0f\n" +
-	"\r_download_urlB\x0f\n" +
-	"\r_github_proxyB\x13\n" +
-	"\x11_use_github_proxyB\r\n" +
-	"\v_http_proxyB\x0e\n" +
-	"\f_target_pathB\t\n" +
-	"\a_backupB\x0f\n" +
-	"\r_service_nameB\x12\n" +
-	"\x10_restart_serviceB\n" +
-	"\n" +
-	"\b_workdir\"Z\n" +
-	"\x1aInstallAgentWorkerdRequest\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n" +
-	"\fdownload_url\x18\x02 \x01(\tR\vdownloadUrl\"\xde\x01\n" +
-	"\fAgentVersion\x12\x1e\n" +
-	"\n" +
-	"GitVersion\x18\x01 \x01(\tR\n" +
-	"GitVersion\x12\x1c\n" +
-	"\tGitCommit\x18\x02 \x01(\tR\tGitCommit\x12\x1c\n" +
-	"\tBuildDate\x18\x03 \x01(\tR\tBuildDate\x12\x1c\n" +
-	"\tGoVersion\x18\x04 \x01(\tR\tGoVersion\x12\x1a\n" +
-	"\bCompiler\x18\x05 \x01(\tR\bCompiler\x12\x1a\n" +
-	"\bPlatform\x18\x06 \x01(\tR\bPlatform\x12\x1c\n" +
-	"\tGitBranch\x18\a \x01(\tR\tGitBranch\"\x9a\x01\n" +
-	"\x14StartSteamLogRequest\x12\x12\n" +
-	"\x04pkgs\x18\x01 \x03(\tR\x04pkgs\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x16\n" +
-	"\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\rR\x05limit\x12!\n" +
-	"\fhistory_only\x18\x05 \x01(\bR\vhistoryOnly\"5\n" +
-	"\x14StopStreamLogRequest\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\"\xa3\x02\n" +
-	"\x16GetAgentStatusResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12@\n" +
-	"\n" +
-	"connection\x18\x02 \x01(\v2 .types_agent.AgentConnectionInfoR\n" +
-	"connection\x121\n" +
-	"\aversion\x18\x03 \x01(\v2\x17.api_agent.AgentVersionR\aversion\x12%\n" +
-	"\x0eremote_address\x18\x04 \x01(\tR\rremoteAddress\x12&\n" +
-	"\x0fconnected_at_ms\x18\x05 \x01(\x03R\rconnectedAtMs\x12\x1d\n" +
-	"\n" +
-	"latency_ms\x18\x06 \x01(\x03R\tlatencyMs\"Z\n" +
-	"\x12DeleteAgentRequest\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12)\n" +
-	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"=\n" +
-	"\x13DeleteAgentResponse\x12&\n" +
-	"\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06statusB\aZ\x05../pbb\x06proto3"
+const file_api_agent_proto_rawDesc = "\n\x0fapi_agent.proto\x12\tapi_agent\x1a\fcommon.proto\x1a\x11types_agent.proto\"j\n\x12CreateAgentRequest\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n\tephemeral\x18\x02 \x01(\bR\tephemeral\x12\"\n\rreuse_by_name\x18\x03 \x01(\bR\vreuseByName\"\x83\x01\n\x13CreateAgentResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\x12\x16\n\x06secret\x18\x03 \x01(\tR\x06secret\",\n\x0fGetAgentRequest\x12\x19\n\bagent_id\x18\x01 \x01(\tR\aagentId\"\x80\x01\n\x10GetAgentResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\x12\x16\n\x06secret\x18\x03 \x01(\tR\x06secret\"|\n\x17GetAgentMetricsResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x129\n\asamples\x18\x02 \x03(\v2\x1f.types_agent.AgentMetricsSampleR\asamples\"\xb9\x01\n\x11ListAgentsRequest\x12\x12\n\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x18\n\akeyword\x18\x03 \x01(\tR\akeyword\x12%\n\x0einclude_hidden\x18\x04 \x01(\bR\rincludeHidden\x12)\n\x04sort\x18\x05 \x01(\v2\x10.common.ListSortH\x00R\x04sort\x88\x01\x01B\a\n\x05_sort\"\x82\x01\n\x12ListAgentsResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12\x14\n\x05total\x18\x02 \x01(\x03R\x05total\x12.\n\x06agents\x18\x03 \x03(\v2\x16.types_agent.AgentInfoR\x06agents\"H\n\x13GetAgentCertRequest\x12\x19\n\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x16\n\x06secret\x18\x02 \x01(\tR\x06secret\"R\n\x14GetAgentCertResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12\x12\n\x04cert\x18\x02 \x01(\fR\x04cert\"Y\n\x11StartAgentRequest\x12\x19\n\bagent_id\x18\x01 \x01(\tR\aagentId\x12)\n\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"j\n\x12StartAgentResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\"X\n\x10StopAgentRequest\x12\x19\n\bagent_id\x18\x01 \x01(\tR\aagentId\x12)\n\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"i\n\x11StopAgentResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12,\n\x05agent\x18\x02 \x01(\v2\x16.types_agent.AgentInfoR\x05agent\"\x96\x05\n\x13UpgradeAgentRequest\x12\x1b\n\tagent_ids\x18\x01 \x03(\tR\bagentIds\x12\x1d\n\aversion\x18\x02 \x01(\tH\x00R\aversion\x88\x01\x01\x12&\n\fdownload_url\x18\x03 \x01(\tH\x01R\vdownloadUrl\x88\x01\x01\x12&\n\fgithub_proxy\x18\x04 \x01(\tH\x02R\vgithubProxy\x88\x01\x01\x12-\n\x10use_github_proxy\x18\x05 \x01(\bH\x03R\x0euseGithubProxy\x88\x01\x01\x12\"\n\nhttp_proxy\x18\x06 \x01(\tH\x04R\thttpProxy\x88\x01\x01\x12$\n\vtarget_path\x18\a \x01(\tH\x05R\ntargetPath\x88\x01\x01\x12\x1b\n\x06backup\x18\b \x01(\bH\x06R\x06backup\x88\x01\x01\x12&\n\fservice_name\x18\t \x01(\tH\aR\vserviceName\x88\x01\x01\x12,\n\x0frestart_service\x18\n \x01(\bH\bR\x0erestartService\x88\x01\x01\x12\x1d\n\aworkdir\x18\v \x01(\tH\tR\aworkdir\x88\x01\x01\x12!\n\fservice_args\x18\f \x03(\tR\vserviceArgs\x12'\n\x0fdownload_source\x18\r \x01(\tR\x0edownloadSourceB\n\n\b_versionB\x0f\n\r_download_urlB\x0f\n\r_github_proxyB\x13\n\x11_use_github_proxyB\r\n\v_http_proxyB\x0e\n\f_target_pathB\t\n\a_backupB\x0f\n\r_service_nameB\x12\n\x10_restart_serviceB\n\n\b_workdir\"Z\n\x1aInstallAgentWorkerdRequest\x12\x19\n\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n\fdownload_url\x18\x02 \x01(\tR\vdownloadUrl\"\xde\x01\n\fAgentVersion\x12\x1e\n\nGitVersion\x18\x01 \x01(\tR\nGitVersion\x12\x1c\n\tGitCommit\x18\x02 \x01(\tR\tGitCommit\x12\x1c\n\tBuildDate\x18\x03 \x01(\tR\tBuildDate\x12\x1c\n\tGoVersion\x18\x04 \x01(\tR\tGoVersion\x12\x1a\n\bCompiler\x18\x05 \x01(\tR\bCompiler\x12\x1a\n\bPlatform\x18\x06 \x01(\tR\bPlatform\x12\x1c\n\tGitBranch\x18\a \x01(\tR\tGitBranch\"\x9a\x01\n\x14StartSteamLogRequest\x12\x12\n\x04pkgs\x18\x01 \x03(\tR\x04pkgs\x12\x1d\n\nsession_id\x18\x02 \x01(\tR\tsessionId\x12\x16\n\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n\x05limit\x18\x04 \x01(\rR\x05limit\x12!\n\fhistory_only\x18\x05 \x01(\bR\vhistoryOnly\"5\n\x14StopStreamLogRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\"\xa3\x02\n\x16GetAgentStatusResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06status\x12@\n\nconnection\x18\x02 \x01(\v2 .types_agent.AgentConnectionInfoR\nconnection\x121\n\aversion\x18\x03 \x01(\v2\x17.api_agent.AgentVersionR\aversion\x12%\n\x0eremote_address\x18\x04 \x01(\tR\rremoteAddress\x12&\n\x0fconnected_at_ms\x18\x05 \x01(\x03R\rconnectedAtMs\x12\x1d\n\nlatency_ms\x18\x06 \x01(\x03R\tlatencyMs\"Z\n\x12DeleteAgentRequest\x12\x19\n\bagent_id\x18\x01 \x01(\tR\aagentId\x12)\n\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"=\n\x13DeleteAgentResponse\x12&\n\x06status\x18\x01 \x01(\v2\x0e.common.StatusR\x06statusB\aZ\x05../pbb\x06proto3"
 
 var (
 	file_api_agent_proto_rawDescOnce sync.Once
